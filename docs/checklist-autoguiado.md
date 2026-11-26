@@ -1,0 +1,133 @@
+# Checklist — Plataforma autoguiada Scanner DPO
+
+**Inicio del seguimiento:** 26-11-2026
+**Alcance:** convertir Scanner DPO en una plataforma autoguiada y competitiva en Chile.
+**Base de planificación:** revisión estática del commit `42e016542e9aa0de0eafa6790cd222b141140681` y roadmap de trabajo de 14–18 semanas.
+
+## Estado actual
+
+- [x] Revisión estática del repositorio y comparación funcional/comercial con Signo completadas. **Esto es análisis, no corrección de código.**
+- [x] Roadmap inicial y criterios de salida del MVP definidos.
+- [x] Riesgos principales identificados: configuración pública/API key, integridad de eventos públicos, aislamiento entre organizaciones, SSRF, artefactos versionados y fecha normativa chilena.
+- [ ] Segmento inicial de clientes confirmado por el usuario. Recomendación pendiente de validar: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
+- [x] Implementación del plan iniciada en código: la configuración CMP pública excluye `api_key`; el envío público de capacitación valida datos y deriva la organización desde el dominio. **Cambios locales probados; no se ha hecho commit, push ni despliegue.**
+
+## Fase 0 — Seguridad antes de datos reales
+
+### Credenciales y endpoints públicos
+- [x] Cambiar `GET /api/config/:domain` para devolver únicamente configuración pública del widget; nunca secretos ni claves con permisos de lectura. Se usa SELECT de columnas explícitas, serializador de allowlist y `Cache-Control: no-store`.
+- [x] Separar la identificación pública del dominio de la clave administrativa: la respuesta del widget no contiene la clave; las rutas autenticadas de administración no se cambiaron.
+- [ ] Rotar credenciales si se confirma que una clave sensible fue expuesta.
+- [ ] Revisar consentimiento y formularios: validación de esquema, dominio y versión; controles antirrepetición; límites de frecuencia y tamaño; logging seguro.
+- [x] Capacitación pública: validar entrada, asociar `organization_id` desde configuración del servidor y no devolver PII; materiales públicos responden solo campos necesarios.
+- [ ] Capacitación pública: falta rate limiting/controles de abuso; definir primero la topología de proxy y rate-limit compartido.
+- [ ] Confirmar la necesidad, finalidad y retención de nombre/correo de empleados en capacitación.
+- [x] Los nuevos registros de capacitación quedan asociados al `organization_id` resuelto por el servidor; no se emiten certificados automáticamente desde este endpoint.
+
+### Aislamiento multiempresa
+- [ ] Definir una estrategia única de tenancy para cada conexión/ruta: rol de DB, políticas RLS, contexto transaccional y filtros de aplicación.
+- [ ] Resolver la discrepancia entre runbook, migraciones y acceso real del runtime.
+- [ ] Añadir pruebas negativas de tenant A intentando leer, modificar y exportar datos de tenant B.
+- [ ] Ejecutar las pruebas con el mismo rol y configuración que se usarán en producción.
+
+### Escáner y abuso de recursos
+- [ ] Completar mitigación SSRF para IPv4, IPv6, direcciones mapeadas, DNS rebinding y cada redirección.
+- [ ] Asegurar que la IP validada sea la conexión utilizada, no solo una resolución previa por hostname.
+- [ ] Añadir límites de páginas, tamaño, tiempo, concurrencia y frecuencia a todos los endpoints de escaneo.
+- [ ] Diferenciar “sitio bloqueado/inaccesible” de “vulnerabilidad confirmada”; no elevar WAF/timeouts a críticos automáticamente.
+- [ ] Añadir límites de tamaño y tipos permitidos a las cargas de evidencia.
+
+### Higiene y CI
+- [ ] Inspeccionar `backend/database.sqlite` sin divulgar registros; confirmar si los datos son sintéticos.
+- [ ] Retirar `node_modules/`, `dist/` y SQLite del índice Git, manteniendo exclusiones en `.gitignore`.
+- [ ] Si se encuentran datos personales o secretos, definir saneamiento del historial y acciones de respuesta antes de limpiar.
+- [ ] Añadir CI: instalación limpia, lint/build, pruebas de rutas críticas, pruebas de aislamiento y detección de secretos.
+
+**Criterio de salida Fase 0:** ningún secreto en respuestas públicas; cero cruces de tenant en pruebas; escáner incapaz de acceder a redes privadas; artefactos de riesgo revisados; validación y límites en endpoints públicos.
+
+## Fase 1 — Recorrido autoguiado único
+
+- [ ] Confirmar segmento inicial e industrias que se derivan a revisión especializada.
+- [ ] Dibujar el recorrido único: registro → admisibilidad → perfil de empresa → actividades → hallazgos → plan/tareas → documentos.
+- [ ] Unificar el cuestionario adaptativo como experiencia principal y retirar gradualmente el cuestionario legado.
+- [ ] Implementar una pregunta principal por paso, respuestas Sí/No/No sé/No aplica y explicación contextual.
+- [ ] Habilitar guardar, pausar, retomar y delegar secciones por área/responsable.
+- [ ] Convertir cada “No sé” en una tarea concreta con responsable sugerido, no en “no existe”.
+- [ ] Marcar cada hecho como declarado, detectado, inferido, confirmado o respaldado por evidencia.
+- [ ] Probar un prototipo con cinco personas del segmento objetivo antes de ampliar el desarrollo.
+
+**Criterio de salida Fase 1:** al menos cuatro de cinco personas completan el primer diagnóstico sin asistencia y explican su resultado y siguiente acción.
+
+## Fase 2 — Núcleo de datos y normativa de Chile
+
+- [ ] Consolidar el modelo para que organización, procesos, tratamientos, datos, sistemas, proveedores, flujos, retención, riesgos y evidencias alimenten los mismos documentos.
+- [ ] Migrar el inventario/RoPA existente gradualmente al modelo común.
+- [ ] Crear catálogo normativo versionado por jurisdicción, fuente, fecha de inicio/fin, versión, responsable revisor y estado.
+- [ ] Corregir la documentación que mantiene la fecha anterior de vigencia de la Ley 21.719; reflejar 15-10-2027 conforme al aplazamiento de la Ley 21.855.
+- [ ] Distinguir claramente reglas aplicables durante la transición y las que comienzan a regir en octubre de 2027.
+- [ ] Mantener el historial de qué regla y fuente sustentaron cada documento o decisión.
+
+**Criterio de salida Fase 2:** cada dato que alimenta un documento es trazable; se pueden actualizar reglas por fecha sin borrar versiones anteriores.
+
+## Fase 3 — Primer resultado y paquete documental
+
+- [ ] Generar diagnóstico con brechas, alcance, cobertura y limitaciones.
+- [ ] Generar plan de acciones con responsable, prioridad, fecha objetivo y evidencia requerida.
+- [ ] Completar inventario/RoPA y mapa simplificado de sistemas, destinatarios y transferencias.
+- [ ] Completar borradores de política/aviso de privacidad y procedimiento para solicitudes de titulares.
+- [ ] Completar borrador de procedimiento de incidentes y matriz inicial de riesgos/controles.
+- [ ] Generar aviso de cookies solo si las respuestas y el sitio lo hacen aplicable.
+- [ ] Generar DPA/contrato de proveedor solo con información suficiente.
+- [ ] Eliminar afirmaciones predeterminadas sobre cifrado, DPO, transferencias o plazos que no hayan sido confirmadas.
+- [ ] Mostrar preguntas pendientes en lugar de inferir hechos empresariales.
+- [ ] Implementar descarga PDF real para el dossier anunciado como PDF; evaluar DOCX editable.
+- [ ] Versionar plantilla, normativa, origen de datos, autor, revisor, aprobador y estado.
+- [ ] Implementar estados distintos: borrador, revisión, cambios solicitados, aprobado por revisor, aprobado por cliente y entregado.
+
+**Criterio de salida Fase 3:** una empresa puede descargar un diagnóstico, plan y tres documentos coherentes; cada salida refleja pendientes y versión legal.
+
+## Fase 4 — CMP y escáner
+
+- [ ] Mantener el escáner actual rotulado como revisión preliminar estática; mostrar páginas, fecha, cobertura y limitaciones.
+- [ ] Crear pruebas automatizadas para primera visita, rechazo, aceptación por categoría, cambio, revocación y visita posterior.
+- [ ] Verificar que scripts no esenciales no se ejecuten antes de la elección según la configuración definida.
+- [ ] Probar scripts del HTML, gestores de etiquetas y JavaScript; no limitarse a interceptar `document.createElement`.
+- [ ] Validar que la revocación detenga cargas futuras y actualice el registro, sin afirmar que revierte transmisiones anteriores.
+- [ ] Diseñar el navegador dinámico con perfiles aislados, límites de recursos y captura reproducible de red/cookies.
+- [ ] Comparar los escenarios antes/después de aceptar, rechazar y revocar.
+- [ ] Guardar evidencia suficiente con minimización de datos.
+
+**Criterio de salida Fase 4:** matriz automatizada pasa aceptar/rechazar/revocar y los hallazgos distinguen observación, inferencia y limitación.
+
+## Fase 5 — Soporte, oferta y beta
+
+- [ ] Completar canal de soporte con ticket, estado, responsable, comunicaciones y SLA que el equipo pueda cumplir.
+- [ ] Completar expediente ARCO+ con recepción, hitos, verificación, responsables, respuesta y cierre.
+- [ ] Definir la oferta en tres niveles: diagnóstico gratuito, autoguiado y revisión/servicio asistido; definir precios después de entrevistas y piloto.
+- [ ] Decidir si la firma será externa/integrada; no construir criptografía de firma propia para el MVP.
+- [ ] Mantener el portal de partners fuera del alcance inicial; reconsiderarlo tras validar onboarding y operación multiempresa.
+- [ ] Reclutar entre cinco y diez empresas piloto del segmento objetivo.
+- [ ] Medir abandono, tiempo al primer resultado, consultas de soporte, cambios solicitados en documentos y falsos positivos.
+- [ ] Revisar alcance y prioridades tras el piloto antes de ampliar industrias o integraciones.
+
+**Criterio de salida Fase 5:** piloto completa el recorrido con datos mínimos, genera resultados comprensibles y deja evidencia de uso, soporte y brechas restantes.
+
+## Definición de MVP competitivo
+
+- [ ] Una pyme objetivo completa diagnóstico y obtiene un plan sin asistencia técnica.
+- [ ] Puede guardar, pausar, delegar y retomar; los “No sé” producen tareas.
+- [ ] Toda conclusión es trazable a respuesta confirmada, evidencia o regla versionada.
+- [ ] Los documentos no afirman controles o hechos no confirmados.
+- [ ] No hay secretos en respuestas públicas ni accesos cruzados entre tenants.
+- [ ] CMP probado para aceptar, rechazar y revocar con límites visibles.
+- [ ] El usuario puede descargar expediente, distinguir aprobado/pendiente y pedir apoyo.
+- [ ] Objetivos de beta propuestos: 70% llega al primer diagnóstico en menos de 30 minutos; 80% identifica sus siguientes tres tareas sin ayuda; 100% de documentos muestra versión, estado y pendientes; cero fallos críticos de aislamiento.
+
+## Siguiente decisión requerida
+
+- [ ] Confirmar o cambiar el segmento inicial recomendado: pymes de servicios profesionales/digitales con sitio web y complejidad baja/media.
+
+**Nota de seguimiento:** checklist y TODO permanecen en el clon local. Se modificó localmente el código del endpoint público de configuración CMP y de las rutas de capacitación (validación, asociación de tenant y proyección de materiales). Pasaron 6 pruebas focalizadas; la suite completa del backend sigue bloqueada por dependencias locales faltantes/incompatibles. No se hizo commit, push ni despliegue. Las casillas `[x]` corresponden solo a resultados con evidencia local; los límites de abuso, la revisión de consentimiento/formularios, la rotación de claves históricas y la validación integral siguen abiertos.
+
+
+**Actualización 26-11-2026:** la revisión independiente detectó que el cuestionario permite tres alternativas; el backend ahora acepta índices 0–2 y prueba la opción 2. Se agregó la migración `020` para asignar filas históricas de capacitación solo si el dominio corresponde a una organización única; no se ejecutó contra ninguna base de datos y aún se debe cuantificar/reconciliar cualquier fila huérfana. Resultado actualizado: 11 pruebas focalizadas aprobadas. Siguen pendientes la validación bajo el rol/RLS real y los controles de frecuencia/abuso.

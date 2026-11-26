@@ -5,6 +5,8 @@ import { analyzeScanResults } from '../services/ropaDraftService.js';
 import { authenticateToken, verifyAccessToken } from '../middlewares/auth.js';
 import { resolveActiveOrganization, requireOrganizationPermission } from '../tenancy/organizationContext.js';
 import { sendLeadAlert } from '../services/emailService.js';
+import { serializePublicSiteConfig } from '../services/publicSiteConfig.js';
+import { gradePublicTrainingAnswers, validatePublicTrainingSubmission } from '../services/publicTrainingSubmission.js';
 import rateLimit from 'express-rate-limit';
 import crypto from 'crypto';
 
@@ -535,7 +537,11 @@ router.get('/config/:domain', async (req, res) => {
   const { domain } = req.params;
   try {
     const db = getDb();
-    const result = await db.query('SELECT * FROM site_configs WHERE domain = $1', [domain]);
+    const result = await db.query(
+      `SELECT domain, company_name, policy_version, policy_content, banner_title, banner_description
+         FROM site_configs WHERE domain = $1`,
+      [domain]
+    );
     let config = result.rows[0];
     
     if (!config) {
@@ -557,7 +563,8 @@ router.get('/config/:domain', async (req, res) => {
       config.policy_content = safeParseJson(config.policy_content);
     }
 
-    return res.json(config);
+    res.set('Cache-Control', 'no-store');
+    return res.json(serializePublicSiteConfig(config));
   } catch (error: any) {
     return res.status(500).json({ error: error.message });
   }
@@ -856,55 +863,33 @@ router.get('/consent/form-logs', async (req: any, res) => {
 
 // 17. Submit Employee Training Answers & Declaration (Public)
 router.post('/training/submit', async (req: any, res) => {
-  const { client_id, employee_name, employee_email, declaration_accepted, answers } = req.body;
+  const parsed = validatePublicTrainingSubmission(req.body);
+  if (!parsed.valid) return res.status(400).json({ error: parsed.error });
 
-  if (!client_id || !employee_name || !employee_email || declaration_accepted === undefined || !answers) {
-    return res.status(400).json({ error: 'Faltan parámetros obligatorios para el registro de capacitación.' });
-  }
-
-  if (!declaration_accepted) {
-    return res.status(400).json({ error: 'Debe aceptar la declaración jurada para completar la capacitación.' });
-  }
-
-  // Grade the quiz of 5 questions on the backend
-  const CORRECT_ANSWERS = [1, 0, 1, 1, 1]; // Correct indices
-  let score = 0;
-  if (Array.isArray(answers)) {
-    for (let i = 0; i < CORRECT_ANSWERS.length; i++) {
-      if (Number(answers[i]) === CORRECT_ANSWERS[i]) {
-        score++;
-      }
-    }
-  }
-
-  // Passing grade is >= 4 out of 5 (80%)
-  const status = score >= 4 ? 'Aprobado' : 'Pendiente';
-
+  const { clientId, employeeName, employeeEmail, declarationAccepted, answers } = parsed.value;
   try {
     const db = getDb();
-    const result = await db.query(`
-      INSERT INTO employee_trainings (client_id, employee_name, employee_email, declaration_accepted, quiz_score, status)
-      VALUES ($1, $2, $3, $4, $5, $6)
-      RETURNING *
-    `, [
-      client_id,
-      employee_name,
-      employee_email,
-      declaration_accepted,
-      score,
-      status
-    ]);
+    const tenantResult = await db.query(
+      'SELECT DISTINCT organization_id FROM site_configs WHERE domain = $1 AND organization_id IS NOT NULL LIMIT 2',
+      [clientId]
+    );
+    if (tenantResult.rowCount !== 1) {
+      return res.status(404).json({ error: 'El dominio no está configurado para registrar capacitaciones.' });
+    }
 
-    return res.json({ 
-      success: true, 
-      score, 
-      status, 
-      passed: score >= 4,
-      log: result.rows[0] 
-    });
+    const organizationId = tenantResult.rows[0].organization_id;
+    const score = gradePublicTrainingAnswers(answers);
+    const status = score >= 4 ? 'Aprobado' : 'Pendiente';
+
+    await db.query(`
+      INSERT INTO employee_trainings (client_id, employee_name, employee_email, declaration_accepted, quiz_score, status, organization_id)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `, [clientId, employeeName, employeeEmail, declarationAccepted, score, status, organizationId]);
+
+    return res.json({ success: true, score, status, passed: score >= 4 });
   } catch (error: any) {
     console.error('Error submitting employee training:', error.message);
-    return res.status(500).json({ error: error.message });
+    return res.status(500).json({ error: 'No se pudo registrar la capacitación.' });
   }
 });
 
@@ -976,7 +961,7 @@ router.get('/training/materials/:client_id', async (req: any, res) => {
   try {
     const db = getDb();
     const result = await db.query(
-      'SELECT * FROM training_materials WHERE client_id = $1',
+      'SELECT client_id, presentation_url, policy_text FROM training_materials WHERE client_id = $1',
       [client_id]
     );
     

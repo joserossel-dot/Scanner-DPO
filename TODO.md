@@ -1,0 +1,56 @@
+# TODO — Scanner DPO autoguiado
+
+## Fase 0: Seguridad y confianza antes de pilotos con datos reales
+
+### API pública de configuración del widget no expone credenciales privadas
+- [x] `GET /api/config/:domain` selecciona solo los campos públicos necesarios para inicializar el widget y los serializa por allowlist; no incluye la clave privada almacenada ni metadatos internos.
+- [x] El payload conserva los seis campos usados por la interfaz CMP; el serializador tiene prueba unitaria con datos de entrada que incluyen claves internas.
+- [x] Las rutas administrativas de lectura no se modificaron; la clave deja de estar expuesta por el config público y sigue bajo las rutas administrativas existentes.
+- [x] Prueba automatizada de contrato verifica que la ruta permanece pública, no selecciona `*`, no contiene `api_key`/metadatos ni middleware de autenticación, usa el serializador seguro y marca la respuesta `no-store`.
+- [ ] Antes de desplegar el cambio, coordinar la rotación/invalidez de claves que pudieron quedar expuestas por versiones anteriores y comprobar si hay integraciones B2B que las usan.
+
+### Registros de consentimiento y formularios mantienen integridad razonable
+- [ ] Los endpoints públicos de consentimiento y formularios validan el dominio/configuración, la versión de política y el esquema/longitud de los datos recibidos.
+- [ ] Se documentan límites de frecuencia y controles antirrepetición apropiados sin tratar CORS u `Origin` como autenticación.
+- [ ] Las pruebas cubren aceptación, rechazo, revocación y payloads inválidos.
+- [ ] Los registros distinguen los valores declarados por el navegador de cualquier comprobación efectivamente realizada por el servidor.
+
+### Envío público de capacitación no acepta registros arbitrarios ni expone PII
+- [x] El envío valida límites de nombre/correo/cliente, normaliza el email, exige declaración booleana `true` y exactamente cinco índices enteros entre 0 y 2, de acuerdo con las tres opciones visibles del formulario.
+- [x] El backend resuelve `organization_id` desde la configuración del dominio, rechaza dominios inexistentes o ambiguos y no devuelve la fila con PII.
+- [x] Los materiales públicos seleccionan solo `client_id`, `presentation_url` y `policy_text`, no columnas internas.
+- [x] Migración `020` asigna `organization_id` a filas históricas solo cuando el dominio corresponde a una única organización; deja los casos ambiguos/sin correspondencia sin modificar y emite advertencia.
+- [ ] Ejecutar/verificar el backfill en un entorno controlado, cuantificar filas históricas sin correspondencia y confirmar acceso con el rol/RLS efectivo.
+- [ ] Añadir y verificar límites de frecuencia/abuso del envío una vez definida la confianza de proxy y el backend de rate limit.
+
+### Aislamiento entre organizaciones es efectivo en runtime
+- [ ] Rol de base de datos, RLS, contexto transaccional y filtros de organización funcionan como una sola estrategia en las rutas privadas.
+- [ ] La documentación de operaciones coincide con las migraciones y el rol utilizado por el runtime.
+- [ ] Pruebas negativas verifican que una organización no pueda leer, modificar ni exportar recursos de otra con la configuración de producción.
+
+### Escáneres y cargas de evidencia limitan acceso y consumo
+- [ ] Los escáneres bloquean IPv4/IPv6 privadas o reservadas, DNS rebinding y redirecciones a destinos no permitidos.
+- [ ] Límites de tamaño, tiempo, concurrencia y frecuencia se aplican a los endpoints de escaneo autenticados.
+- [ ] El código no clasifica un WAF, timeout o sitio inaccesible como vulnerabilidad crítica confirmada.
+- [ ] La carga de evidencia valida tamaño y tipos aceptados antes de almacenar o enviar contenido a servicios externos.
+
+### Repositorio y CI no exponen datos ni secretos
+- [ ] Se inspecciona la base SQLite versionada y se confirma si sus filas son sintéticas.
+- [ ] Se dejan de rastrear `node_modules/`, `dist/` y SQLite, y se determina si es necesario sanear el historial por datos personales o secretos.
+- [ ] La CI ejecuta instalación limpia, lint/build, pruebas de rutas críticas, aislamiento y detección de secretos.
+
+## Trabajo de producto posterior
+
+### Recorrido autoguiado único
+- [ ] El producto conduce desde registro y admisibilidad hasta perfil, actividades, hallazgos, tareas y borradores en una ruta principal que permite guardar, pausar, retomar y delegar.
+- [ ] Las respuestas “No sé” se convierten en tareas; los hallazgos del escáner no se tratan como hechos confirmados.
+
+### Datos y normativa chilena versionados
+- [ ] Los hechos que alimentan documentos tienen estado, origen y evidencia trazables.
+- [ ] Las reglas incluyen fuente, versión y fechas de vigencia, y cubren la transición chilena a la entrada en vigor de la Ley 21.719 el 15-10-2027.
+
+### Documentos, CMP y servicio
+- [ ] Los documentos se generan solo desde datos confirmados, muestran pendientes, versión normativa y estados de revisión/aprobación/entrega.
+- [ ] El widget y los escaneos pasan escenarios reproducibles de aceptación, rechazo y revocación, con limitaciones visibles.
+- [ ] El soporte y ARCO+ permiten seguir cada caso, con responsable, hitos y cierre; los plazos comerciales se ajustan a la capacidad real.
+- [ ] Una beta con empresas del segmento elegido valida tiempo al primer resultado, comprensión del plan y calidad de los documentos.
