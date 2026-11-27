@@ -6,6 +6,7 @@ import { complianceTrafficLight } from '../../../lib/complianceTrafficLight';
 
 interface Workspace {
   permissions: string[];
+  currentEligibilityRulesVersion?: string;
   organization: any | null;
   engagement: any | null;
   eligibility: any | null;
@@ -26,15 +27,18 @@ const riskOptions = [
   ['activeRegulatoryProceeding', 'Mantiene un procedimiento regulatorio activo']
 ];
 
+const emptyRiskFactors = () => Object.fromEntries(riskOptions.map(([key]) => [key, false])) as Record<string, boolean>;
+
 export default function ServiceWorkspaceView() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [employeeCount, setEmployeeCount] = useState(20);
-  const [industry, setIndustry] = useState('RETAIL');
-  const [operatesInChile, setOperatesInChile] = useState(true);
-  const [riskFactors, setRiskFactors] = useState<Record<string, boolean>>({});
+  const [employeeCount, setEmployeeCount] = useState('');
+  const [industry, setIndustry] = useState('');
+  const [operatesInChile, setOperatesInChile] = useState<boolean | null>(null);
+  const [riskFactors, setRiskFactors] = useState<Record<string, boolean>>(emptyRiskFactors());
+  const [riskAssessmentStatus, setRiskAssessmentStatus] = useState<'CONFIRMED' | 'UNKNOWN' | ''>('');
   const [documents, setDocuments] = useState<any[]>([]);
   const [arcoRequests, setArcoRequests] = useState<any[]>([]);
   const [legalName, setLegalName] = useState('');
@@ -59,10 +63,12 @@ export default function ServiceWorkspaceView() {
       setWorkspace(workspaceData);
       setLegalName(workspaceData.organization?.legal_name || workspaceData.organization?.name || '');
       setTaxIdentifier(workspaceData.organization?.tax_identifier || '');
-      setEmployeeCount(workspaceData.eligibility?.employee_count ?? 20);
-      setIndustry(workspaceData.eligibility?.industries?.[0] || 'RETAIL');
-      setOperatesInChile(workspaceData.eligibility?.operates_in_chile ?? true);
-      setRiskFactors(workspaceData.eligibility?.risk_factors || {});
+      setEmployeeCount(workspaceData.eligibility?.employee_count != null ? String(workspaceData.eligibility.employee_count) : '');
+      setIndustry(workspaceData.eligibility?.industries?.[0] || '');
+      setOperatesInChile(typeof workspaceData.eligibility?.operates_in_chile === 'boolean' ? workspaceData.eligibility.operates_in_chile : null);
+      setRiskFactors({ ...emptyRiskFactors(), ...(workspaceData.eligibility?.risk_factors || {}) });
+      const savedRiskAssessmentStatus = workspaceData.eligibility?.answers?.risk_assessment_status;
+      setRiskAssessmentStatus(savedRiskAssessmentStatus === 'CONFIRMED' || savedRiskAssessmentStatus === 'UNKNOWN' ? savedRiskAssessmentStatus : '');
       setContactName(workspaceData.contacts?.[0]?.full_name || '');
       setContactEmail(workspaceData.contacts?.[0]?.email || '');
       setDocuments(documentsResponse.ok ? await documentsResponse.json() : []);
@@ -102,6 +108,15 @@ export default function ServiceWorkspaceView() {
   useEffect(() => { void loadWorkspace(); }, [loadWorkspace]);
 
   const submitEligibility = async () => {
+    const parsedEmployeeCount = employeeCount.trim() === '' ? Number.NaN : Number(employeeCount);
+    if (!Number.isInteger(parsedEmployeeCount) || parsedEmployeeCount < 0) {
+      setError('Ingresa un número entero válido de trabajadores.');
+      return;
+    }
+    if (!industry || operatesInChile === null || !riskAssessmentStatus) {
+      setError('Completa la actividad, la operación en Chile y la revisión de factores de riesgo.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -109,10 +124,11 @@ export default function ServiceWorkspaceView() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          employee_count: employeeCount,
+          employee_count: parsedEmployeeCount,
           operates_in_chile: operatesInChile,
           industries: [industry],
-          risk_factors: riskFactors
+          risk_factors: riskFactors,
+          risk_assessment_status: riskAssessmentStatus
         })
       });
       if (!response.ok) throw new Error(await getApiError(response, 'No fue posible evaluar la admisibilidad.'));
@@ -242,11 +258,13 @@ export default function ServiceWorkspaceView() {
   const eligibilityLabels: Record<string, string> = {
     STANDARD: 'Paquete estándar',
     STANDARD_WITH_ADDON: 'Paquete estándar con actividades adicionales',
-    SPECIAL_ASSESSMENT: 'Evaluación y cotización separada'
+    SPECIAL_ASSESSMENT: 'Revisión de alcance especializada'
   };
   const engagement = workspace?.engagement;
-  const canActivate = engagement?.status === 'ACCEPTED' && eligibility?.professional_status === 'APPROVED';
+  const hasCurrentEligibilityRules = Boolean(eligibility?.rules_version && eligibility.rules_version === workspace?.currentEligibilityRulesVersion);
+  const canActivate = engagement?.status === 'ACCEPTED' && eligibility?.professional_status === 'APPROVED' && hasCurrentEligibilityRules;
   const canReview = workspace?.permissions?.includes('service.review') === true;
+  const canReviewEligibility = canReview && hasCurrentEligibilityRules;
   const active = engagement && !['ELIGIBILITY_REVIEW', 'ACCEPTED', 'SPECIAL_ASSESSMENT', 'REJECTED', 'CLOSED'].includes(engagement.status);
   const readinessChecks = [
     ['Identidad legal confirmada', Boolean(workspace?.organization?.legal_name && workspace?.organization?.tax_identifier)],
@@ -306,37 +324,52 @@ export default function ServiceWorkspaceView() {
         {!active && (
           <section className="card col-12">
             <h3>1. Evaluación de admisibilidad</h3>
-            <p style={{ color: 'var(--text-secondary)' }}>El resultado es un triage preliminar y requiere revisión profesional antes de activar el servicio.</p>
+            <p style={{ color: 'var(--text-secondary)' }}>El resultado es un triage preliminar de alcance, no confirma cumplimiento ni pertenencia al segmento inicial, y requiere revisión profesional antes de activar el servicio.</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
               <label>Número de trabajadores
-                <input className="form-input" type="number" min={0} value={employeeCount} onChange={event => setEmployeeCount(Number(event.target.value))} />
+                <input className="form-input" type="number" min={0} step={1} required value={employeeCount} onChange={event => setEmployeeCount(event.target.value)} />
               </label>
-              <label>Industria
-                <select className="form-input" value={industry} onChange={event => setIndustry(event.target.value)}>
+              <label>Actividad principal
+                <select className="form-input" required value={industry} onChange={event => setIndustry(event.target.value)}>
+                  <option value="">Seleccione una actividad</option>
                   <option value="RETAIL">Comercio</option><option value="PROFESSIONAL_SERVICES">Servicios profesionales</option>
-                  <option value="TECHNOLOGY">Tecnología</option><option value="MANUFACTURING">Manufactura</option>
+                  <option value="DIGITAL_SERVICES">Servicios digitales</option><option value="TECHNOLOGY">Tecnología</option><option value="MANUFACTURING">Manufactura</option>
                   <option value="HEALTHCARE">Salud</option><option value="EDUCATION_MINORS">Educación con menores</option>
                   <option value="BANKING">Banca</option><option value="FINANCIAL_SERVICES">Servicios financieros</option>
-                  <option value="INSURANCE">Seguros</option>
+                  <option value="INSURANCE">Seguros</option><option value="OTHER">Otra actividad</option>
                 </select>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <input type="checkbox" checked={operatesInChile} onChange={event => setOperatesInChile(event.target.checked)} /> Opera principalmente en Chile
+              <label>¿Opera principalmente en Chile?
+                <select className="form-input" required value={operatesInChile === null ? '' : String(operatesInChile)} onChange={event => setOperatesInChile(event.target.value === '' ? null : event.target.value === 'true')}>
+                  <option value="">Seleccione una respuesta</option><option value="true">Sí</option><option value="false">No</option>
+                </select>
               </label>
             </div>
+            <p style={{ color: 'var(--text-secondary)', marginTop: 16 }}>Marca cada factor que aplique. Las casillas sin marcar solo se consideran respuestas negativas si confirmas que revisaste la lista completa. Si no estás seguro, el resultado irá a revisión profesional.</p>
             <div style={{ display: 'grid', gap: 8, marginTop: 16 }}>
               {riskOptions.map(([key, label]) => <label key={key} style={{ display: 'flex', gap: 8 }}>
                 <input type="checkbox" checked={riskFactors[key] === true} onChange={event => setRiskFactors(current => ({ ...current, [key]: event.target.checked }))} /> {label}
               </label>)}
             </div>
-            <button className="btn-save" disabled={saving} onClick={submitEligibility} style={{ marginTop: 18 }}>Evaluar admisibilidad</button>
+            <label style={{ display: 'block', marginTop: 16 }}>Revisión de factores
+              <select className="form-input" required value={riskAssessmentStatus} onChange={event => setRiskAssessmentStatus(event.target.value as 'CONFIRMED' | 'UNKNOWN' | '')}>
+                <option value="">Seleccione una respuesta</option>
+                <option value="CONFIRMED">Revisé la lista y marqué todos los factores que aplican</option>
+                <option value="UNKNOWN">No estoy seguro/a de uno o más factores; necesito revisión</option>
+              </select>
+            </label>
+            <button className="btn-save" disabled={saving || employeeCount.trim() === '' || !industry || operatesInChile === null || !riskAssessmentStatus} onClick={submitEligibility} style={{ marginTop: 18 }}>Evaluar admisibilidad</button>
 
             {eligibility && <div style={{ marginTop: 20, padding: 16, border: '1px solid var(--border-color)', borderRadius: 8 }}>
+              {!hasCurrentEligibilityRules && <div role="alert" style={{ padding: 12, marginBottom: 12, border: '1px solid var(--warning-color, #b45309)', borderRadius: 6 }}>
+                Esta evaluación usa reglas anteriores ({eligibility.rules_version || 'versión desconocida'}). No se puede aprobar ni activar el servicio hasta volver a evaluarla con las reglas vigentes.
+              </div>}
               <h4 style={{ marginTop: 0 }}>Alcance estimado: {eligibilityLabels[eligibility.decision] || eligibility.decision}</h4>
-              <p style={{ color: 'var(--text-secondary)' }}>Este indicador no rechaza a la organización. Define si el paquete base es suficiente o si deben evaluarse desarrollos, integraciones o asesorías adicionales.</p>
+              <p>Versión de reglas: <strong>{eligibility.rules_version || 'no registrada'}</strong></p>
+              <p style={{ color: 'var(--text-secondary)' }}>Este indicador no rechaza a la organización ni determina su cumplimiento. Señala si el alcance base parece suficiente o si se necesita revisión humana.</p>
               <ul>{(eligibility.reasons || []).map((reason: string) => <li key={reason}>{reason}</li>)}</ul>
               <p>Revisión profesional: <strong>{eligibility.professional_status}</strong></p>
-              {eligibility.professional_status === 'PENDING' && canReview && <div style={{ display: 'flex', gap: 10 }}>
+              {eligibility.professional_status === 'PENDING' && canReviewEligibility && <div style={{ display: 'flex', gap: 10 }}>
                 <button className="btn-save" disabled={saving} onClick={() => reviewEligibility('APPROVED')}><ShieldCheck size={14} /> Aprobar revisión</button>
                 <button className="btn-action" disabled={saving} onClick={() => reviewEligibility('CHANGES_REQUESTED')}><AlertTriangle size={14} /> Solicitar cambios</button>
               </div>}

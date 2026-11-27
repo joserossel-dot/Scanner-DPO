@@ -37,6 +37,23 @@ test('managed documents require tenant permissions and professional review', asy
   assert.match(source, /INSERT INTO compliance_reviews/);
 });
 
+test('eligibility endpoint rejects incomplete answers instead of defaulting to a standard profile', async () => {
+  const source = await readFile(routePath('serviceWorkspace'), 'utf8');
+  assert.match(source, /typeof operatesInChile !== 'boolean'/);
+  assert.match(source, /industries\.length === 0/);
+  assert.match(source, /riskAssessmentStatus !== 'CONFIRMED' && riskAssessmentStatus !== 'UNKNOWN'/);
+  assert.match(source, /risk_assessment_status: riskAssessmentStatus/);
+  assert.doesNotMatch(source, /operates_in_chile !== false/);
+});
+
+test('eligibility review and activation require the current rules version', async () => {
+  const source = await readFile(routePath('serviceWorkspace'), 'utf8');
+  assert.match(source, /eligibility_assessments WHERE organization_id = \$1 ORDER BY created_at DESC, id DESC/);
+  assert.match(source, /existingAssessment\.rows\[0\]\.rules_version !== ELIGIBILITY_RULES_VERSION/);
+  assert.match(source, /latest_assessment\.rules_version = \$2/);
+  assert.match(source, /latest_assessment\.decision IN \('STANDARD', 'STANDARD_WITH_ADDON'\)/);
+});
+
 test('RoPA writes the expanded data-flow fields within the active organization', async () => {
   const source = await readFile(routePath('ropa'), 'utf8');
   for (const field of [

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { getDb } from '../database/db.js';
 import { authenticateToken } from '../middlewares/auth.js';
-import { evaluateEligibility } from '../services/eligibilityService.js';
+import { ELIGIBILITY_RULES_VERSION, evaluateEligibility } from '../services/eligibilityService.js';
 import { buildManagedDocument, documentTitle, type ManagedDocumentType } from '../services/managedDocumentBuilder.js';
 import { assessLegalDeliverables, type EvidenceStatus, type LegalEvidence } from '../services/legalDeliverablesService.js';
 import { resolveActiveOrganization, requireOrganizationPermission } from '../tenancy/organizationContext.js';
@@ -28,7 +28,7 @@ router.get('/workspace', requireOrganizationPermission('compliance.read'), async
     const [organization, engagement, eligibility, taskStats, nextTasks, reviews, contacts, readiness] = await Promise.all([
       db.query(`SELECT id, name, legal_name, tax_identifier FROM organizations WHERE id = $1`, [organizationId]),
       db.query(`SELECT * FROM service_engagements WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 1`, [organizationId]),
-      db.query(`SELECT * FROM eligibility_assessments WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 1`, [organizationId]),
+      db.query(`SELECT * FROM eligibility_assessments WHERE organization_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`, [organizationId]),
       db.query(`SELECT status, COUNT(*)::int AS count FROM compliance_tasks WHERE organization_id = $1 GROUP BY status`, [organizationId]),
       db.query(`SELECT * FROM compliance_tasks WHERE organization_id = $1 AND status NOT IN ('COMPLETED', 'CANCELLED') ORDER BY due_date NULLS LAST, priority DESC LIMIT 20`, [organizationId]),
       db.query(`SELECT * FROM periodic_reviews WHERE organization_id = $1 ORDER BY period_start ASC LIMIT 20`, [organizationId]),
@@ -45,6 +45,7 @@ router.get('/workspace', requireOrganizationPermission('compliance.read'), async
     ]);
     res.json({
       permissions: req.organization.permissions,
+      currentEligibilityRulesVersion: ELIGIBILITY_RULES_VERSION,
       organization: organization.rows[0] || null,
       engagement: engagement.rows[0] || null,
       eligibility: eligibility.rows[0] || null,
@@ -143,19 +144,28 @@ router.patch('/organization', requireOrganizationPermission('service.manage'), a
 });
 
 router.post('/eligibility', requireOrganizationPermission('service.manage'), async (req: any, res) => {
-  const employeeCount = Number(req.body.employee_count);
-  const operatesInChile = req.body.operates_in_chile !== false;
-  const industries = Array.isArray(req.body.industries) ? req.body.industries.map(String) : [];
-  const riskFactors = req.body.risk_factors && typeof req.body.risk_factors === 'object'
-    ? req.body.risk_factors
-    : {};
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  const employeeCount = body.employee_count;
+  const operatesInChile = body.operates_in_chile;
+  const industries = body.industries;
+  const riskFactors = body.risk_factors;
+  const riskAssessmentStatus = body.risk_assessment_status;
+
+  if (!Number.isInteger(employeeCount) || employeeCount < 0 || typeof operatesInChile !== 'boolean' ||
+      !Array.isArray(industries) || industries.length === 0 ||
+      !riskFactors || typeof riskFactors !== 'object' || Array.isArray(riskFactors) ||
+      (riskAssessmentStatus !== 'CONFIRMED' && riskAssessmentStatus !== 'UNKNOWN')) {
+    return res.status(400).json({ error: 'Completa explícitamente el número de trabajadores, operación en Chile, industria y revisión de factores de riesgo.' });
+  }
 
   let evaluation;
   try {
-    evaluation = evaluateEligibility({ employeeCount, operatesInChile, industries, riskFactors });
+    evaluation = evaluateEligibility({ employeeCount, operatesInChile, industries, riskFactors, riskAssessmentStatus });
   } catch {
-    return res.status(400).json({ error: 'La cantidad de trabajadores debe ser un número entero no negativo.' });
+    return res.status(400).json({ error: 'Revisa los campos de admisibilidad y responde cada factor de riesgo antes de evaluar.' });
   }
+
+  const submittedAnswers = body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {};
 
   const client = await getDb().connect();
   try {
@@ -184,7 +194,7 @@ router.post('/eligibility', requireOrganizationPermission('service.manage'), asy
         operatesInChile,
         JSON.stringify(industries),
         JSON.stringify(riskFactors),
-        JSON.stringify(req.body.answers || {}),
+        JSON.stringify({ ...submittedAnswers, risk_assessment_status: riskAssessmentStatus }),
         evaluation.decision,
         JSON.stringify(evaluation.reasons),
         evaluation.rulesVersion,
@@ -210,16 +220,30 @@ router.post('/eligibility/:id/review', requireOrganizationPermission('service.re
   const client = await getDb().connect();
   try {
     await client.query('BEGIN');
+    const existingAssessment = await client.query(
+      `SELECT * FROM eligibility_assessments
+        WHERE id = $1 AND organization_id = $2
+        FOR UPDATE`,
+      [req.params.id, req.organization.id]
+    );
+    if (!existingAssessment.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Evaluación no encontrada.' });
+    }
+    if (existingAssessment.rows[0].rules_version !== ELIGIBILITY_RULES_VERSION) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Esta evaluación usa reglas anteriores. Vuelve a evaluar con la versión vigente antes de aprobarla.' });
+    }
     const assessment = await client.query(
       `UPDATE eligibility_assessments
           SET professional_status = $1, reviewed_by = $2, reviewed_at = CURRENT_TIMESTAMP
-        WHERE id = $3 AND organization_id = $4
+        WHERE id = $3 AND organization_id = $4 AND rules_version = $5
         RETURNING *`,
-      [professionalStatus, req.user.id, req.params.id, req.organization.id]
+      [professionalStatus, req.user.id, req.params.id, req.organization.id, ELIGIBILITY_RULES_VERSION]
     );
     if (!assessment.rowCount) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Evaluación no encontrada.' });
+      return res.status(409).json({ error: 'La evaluación cambió de versión; vuelve a cargar el expediente.' });
     }
     const row = assessment.rows[0];
     const engagementStatus = professionalStatus === 'APPROVED'
@@ -260,11 +284,18 @@ router.post('/engagement/activate', requireOrganizationPermission('service.manag
     await client.query('BEGIN');
     const engagement = await client.query(
       `SELECT se.* FROM service_engagements se
-       JOIN eligibility_assessments ea ON ea.engagement_id = se.id
+       JOIN LATERAL (
+         SELECT ea.rules_version, ea.professional_status, ea.decision
+           FROM eligibility_assessments ea
+          WHERE ea.engagement_id = se.id AND ea.organization_id = se.organization_id
+          ORDER BY ea.created_at DESC, ea.id DESC LIMIT 1
+       ) latest_assessment ON TRUE
        WHERE se.organization_id = $1 AND se.status = 'ACCEPTED'
-         AND ea.professional_status = 'APPROVED'
-       ORDER BY ea.created_at DESC LIMIT 1 FOR UPDATE OF se`,
-      [req.organization.id]
+         AND latest_assessment.professional_status = 'APPROVED'
+         AND latest_assessment.rules_version = $2
+         AND latest_assessment.decision IN ('STANDARD', 'STANDARD_WITH_ADDON')
+       ORDER BY se.created_at DESC LIMIT 1 FOR UPDATE OF se`,
+      [req.organization.id, ELIGIBILITY_RULES_VERSION]
     );
     if (!engagement.rowCount) {
       await client.query('ROLLBACK');

@@ -50,10 +50,14 @@
 ## Fase 1 — Recorrido autoguiado único
 
 - [x] Segmento inicial: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
-- [x] Documentar la propuesta provisional de admisibilidad, derivación, información incompleta y brechas del motor actual en `docs/admisibilidad-mvp-segmento-inicial.md`, sin convertirla en diagnóstico jurídico ni activar filtros nuevos.
+- [x] Documentar la propuesta provisional de admisibilidad, derivación, información incompleta y brechas del motor en `docs/admisibilidad-mvp-segmento-inicial.md`, distinguiendo filtros provisionales de alcance de cualquier diagnóstico jurídico.
+- [x] `SME_SCOPE_V3` exige número de trabajadores, operación en Chile, actividad y respuestas explícitas de riesgo; rechaza campos ausentes, y “No sé” sobre los factores de riesgo deriva a revisión profesional. Los registros anteriores conservan la versión de reglas con que fueron evaluados.
+- [x] Actividades distintas de servicios profesionales/digitales, códigos desconocidos y evaluaciones históricas no pueden aprobarse/activarse sin nueva evaluación vigente; los casos fuera del segmento se enrutan provisionalmente a revisión humana, no a rechazo.
 - [ ] Validar umbrales comerciales, actividades incluidas, activadores de revisión profesional y rutas para empresas fuera del segmento o con respuestas incompletas.
-- [ ] Implementar y versionar las reglas validadas; los datos omitidos o “No sé” no pueden generar automáticamente una admisibilidad estándar.
-- [ ] Dibujar el recorrido único: registro → admisibilidad → perfil de empresa → actividades → hallazgos → plan/tareas → documentos.
+- [ ] Incorporar y validar la captura del sitio web, su relación con el segmento inicial y una salida de onboarding diferenciada; el sitio web aún no se captura ni evalúa.
+- [ ] Versionar los criterios comerciales y los activadores que se validen; no permitir que datos incompletos sobre sitio, segmento o factores de riesgo produzcan una admisibilidad estándar.
+- [x] Mapear el recorrido actualmente implementado, sus persistencias y quiebres de continuidad desde registro hasta documentos en `docs/recorrido-autoguiado-actual.md`; el mapa no implica que ya exista una ruta única.
+- [ ] Diseñar e implementar la ruta única: registro → admisibilidad → perfil → actividades → hallazgos → plan/tareas → documentos, con estado persistente y opción de retomar.
 - [ ] Unificar el cuestionario adaptativo como experiencia principal y retirar gradualmente el cuestionario legado.
 - [ ] Implementar una pregunta principal por paso, respuestas Sí/No/No sé/No aplica y explicación contextual.
 - [ ] Habilitar guardar, pausar, retomar y delegar secciones por área/responsable.
@@ -140,3 +144,12 @@
 
 
 **Actualización 27-11-2026:** consentimiento CMP y formularios ya validan dominio, acción, versión configurada y límites de campos; la versión informada por el navegador se almacena aparte, junto al resultado de comparación con configuración del servidor y procedencia de evidencia. El panel distingue esos valores. Los límites son 300 CMP, 60 formularios y 100 envíos de capacitación por IP cada 15 minutos, con Redis compartido en producción y `req.ip` (sin confianza implícita en `X-Forwarded-For`). `npm run build` y `npm test` completos pasaron (80 pruebas backend); el build frontend presenta solo la advertencia existente de bundle >500 kB. La migración `021` no se ejecutó contra ninguna base; continúan pendientes la validación con RLS/rol reales, la topología del proxy, idempotencia, revisión/retención de PII y rotación de claves antiguas.
+
+
+**Actualización 27-11-2026 (iteración de admisibilidad):** `SME_SCOPE_V3` elimina defaults de trabajadores/industria/Chile, exige respuesta explícita de revisión de factores y deriva “No sé” a revisión profesional; el checklist señala que la clasificación de sitio web y segmento sigue pendiente. `npm run build` y `npm test` completos pasaron (82 pruebas backend). Sigue la advertencia existente de bundle frontend >500 kB. No se ejecutaron migraciones ni se desplegó.
+
+
+**Actualización 27-11-2026 (control de legado y segmento):** el servidor rechaza códigos de industria desconocidos; categorías fuera de servicios profesionales/digitales pasan provisionalmente a revisión manual. Revisiones de V2 y activaciones no basadas en la última evaluación vigente quedan bloqueadas; la pantalla advierte y exige re-evaluación actual. `npm run build` y `npm test` pasaron (84 pruebas backend). Sigue la advertencia existente de bundle frontend >500 kB. No se ejecutaron migraciones ni se desplegó.
+
+
+**Actualización 27-11-2026 (mapa del recorrido):** se documentaron las pantallas, endpoints, persistencias y cortes entre admisibilidad, descubrimiento, escáner, tareas y documentos en `docs/recorrido-autoguiado-actual.md`. Esto completa el mapeo del recorrido existente, no el diseño/implementación de la ruta unificada. El desempate de evaluación visible coincide con activación; build y 84 pruebas pasan. No hubo migraciones ni despliegue.

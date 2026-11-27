@@ -46,8 +46,11 @@
 
 ### Recorrido autoguiado único
 - [x] Segmento inicial confirmado por el usuario: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
-- [x] Documentar una propuesta provisional de rutas de admisibilidad, derivación especializada, información incompleta y brechas de `SME_SCOPE_V2` en `docs/admisibilidad-mvp-segmento-inicial.md`; la propuesta no se presenta como determinación jurídica ni altera aún las reglas del sistema.
+- [x] Documentar una propuesta provisional de rutas de admisibilidad, derivación especializada, información incompleta y brechas de `SME_SCOPE_V2` en `docs/admisibilidad-mvp-segmento-inicial.md`; la matriz comercial no se presenta como determinación jurídica ni se ha implementado como filtro.
+- [x] Endurecer la captura como `SME_SCOPE_V3`: el endpoint rechaza campos básicos omitidos/mal formados y códigos de actividad desconocidos; exige revisión explícita de factores; “No sé” y las actividades fuera del segmento derivan a revisión profesional/manual. Evaluaciones históricas conservan su versión y no pueden aprobarse/activarse sin reevaluación vigente.
 - [ ] Validar los límites comerciales y los activadores de revisión especializada; definir los destinos de empresas fuera del segmento y de respuestas incompletas antes de implementar/versionar las reglas.
+- [ ] Incorporar y validar el requisito de sitio web y la salida final para empresas fuera del segmento. Provisionalmente, actividades distintas de servicios profesionales/digitales pasan a revisión manual; la presencia de sitio web todavía no se captura ni evalúa.
+- [x] Mapear el recorrido existente, sus pantallas, persistencias y quiebres entre módulos en `docs/recorrido-autoguiado-actual.md`; esto no representa una ruta única implementada.
 - [ ] El producto conduce desde registro y admisibilidad hasta perfil, actividades, hallazgos, tareas y borradores en una ruta principal que permite guardar, pausar, retomar y delegar.
 - [ ] Las respuestas “No sé” se convierten en tareas; los hallazgos del escáner no se tratan como hechos confirmados.
 
