@@ -9,7 +9,7 @@
 - [x] Revisión estática del repositorio y comparación funcional/comercial con Signo completadas. **Esto es análisis, no corrección de código.**
 - [x] Roadmap inicial y criterios de salida del MVP definidos.
 - [x] Riesgos principales identificados: configuración pública/API key, integridad de eventos públicos, aislamiento entre organizaciones, SSRF, artefactos versionados y fecha normativa chilena.
-- [ ] Segmento inicial de clientes confirmado por el usuario. Recomendación pendiente de validar: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
+- [x] Segmento inicial confirmado por el usuario: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
 - [x] Implementación del plan iniciada en código: la configuración CMP pública excluye `api_key`; capacitación, consentimiento CMP y consentimientos de formulario validan datos y vinculan registros al tenant desde configuración del servidor. Cambios probados localmente y mantenidos en una rama de trabajo; no implica merge ni despliegue.
 
 ## Fase 0 — Seguridad antes de datos reales
@@ -49,7 +49,8 @@
 
 ## Fase 1 — Recorrido autoguiado único
 
-- [ ] Confirmar segmento inicial e industrias que se derivan a revisión especializada.
+- [x] Segmento inicial: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
+- [ ] Definir y validar los criterios de admisibilidad y las industrias/casos que se derivan a revisión especializada.
 - [ ] Dibujar el recorrido único: registro → admisibilidad → perfil de empresa → actividades → hallazgos → plan/tareas → documentos.
 - [ ] Unificar el cuestionario adaptativo como experiencia principal y retirar gradualmente el cuestionario legado.
 - [ ] Implementar una pregunta principal por paso, respuestas Sí/No/No sé/No aplica y explicación contextual.

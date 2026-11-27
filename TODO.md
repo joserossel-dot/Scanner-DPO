@@ -45,6 +45,8 @@
 ## Trabajo de producto posterior
 
 ### Recorrido autoguiado único
+- [x] Segmento inicial confirmado por el usuario: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
+- [ ] Definir criterios de admisibilidad y los tratamientos/industrias que deben derivarse a evaluación especializada.
 - [ ] El producto conduce desde registro y admisibilidad hasta perfil, actividades, hallazgos, tareas y borradores en una ruta principal que permite guardar, pausar, retomar y delegar.
 - [ ] Las respuestas “No sé” se convierten en tareas; los hallazgos del escáner no se tratan como hechos confirmados.
 
