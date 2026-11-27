@@ -63,6 +63,7 @@ test('public training handlers bind submissions to server-side tenant and limit 
 
   const submitRoute = source.slice(submitStart, reportsStart);
   assert.match(submitRoute, /validatePublicTrainingSubmission\(req\.body\)/);
+  assert.match(submitRoute, /publicTrainingLimiter/);
   assert.match(submitRoute, /SELECT\s+DISTINCT\s+organization_id\s+FROM\s+site_configs\s+WHERE\s+domain\s*=\s*\$1/i);
   assert.match(submitRoute, /INSERT INTO employee_trainings\s*\(client_id,\s*employee_name,\s*employee_email,\s*declaration_accepted,\s*quiz_score,\s*status,\s*organization_id\)/i);
   assert.doesNotMatch(submitRoute, /RETURNING\s+\*/i);

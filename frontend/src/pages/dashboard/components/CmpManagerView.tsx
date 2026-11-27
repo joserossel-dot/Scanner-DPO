@@ -47,6 +47,10 @@ interface ConsentLog {
   };
   user_agent: string;
   policy_version: string;
+  declared_policy_version?: string | null;
+  declared_policy_version_matches_config?: boolean | null;
+  evidence_source?: 'browser_declared' | 'legacy_unclassified';
+  policy_version_source?: 'server_config' | 'legacy_unclassified';
   created_at: string;
   action?: 'PREFERENCES_SAVED' | 'REVOKED';
 }
@@ -60,6 +64,10 @@ interface FormConsentLog {
   marketing_opt_in: boolean;
   form_id: string;
   ip_hash: string;
+  declared_policy_version?: string | null;
+  declared_policy_version_matches_config?: boolean | null;
+  evidence_source?: 'browser_declared' | 'legacy_unclassified';
+  policy_version_source?: 'server_config' | 'legacy_unclassified';
   created_at: string;
 }
 
@@ -504,7 +512,19 @@ export default function CmpManagerView({ token }: CmpManagerViewProps) {
                                   {finalMarketing ? 'Aceptada' : 'Rechazada'}
                                 </span>
                               </td>
-                              <td className="p-3 text-slate-400 font-bold">{log.policy_version}</td>
+                              <td className="p-3 text-slate-400">
+                                <span className="block font-bold">{log.policy_version}</span>
+                                <span className="block text-[9px] text-slate-500">Versión de configuración del servidor</span>
+                                <span className="block text-[9px] text-slate-500">
+                                  Informada por navegador: {log.declared_policy_version || 'No informada'}
+                                  {log.declared_policy_version_matches_config === null || log.declared_policy_version_matches_config === undefined
+                                    ? ''
+                                    : log.declared_policy_version_matches_config ? ' (coincide)' : ' (no coincide)'}
+                                </span>
+                                <span className="block text-[9px] text-slate-500">
+                                  {log.evidence_source === 'browser_declared' ? 'Preferencias declaradas por cliente' : 'Registro histórico sin clasificar'}
+                                </span>
+                              </td>
                               <td className="p-3 text-slate-400">{new Date(log.created_at).toLocaleString()}</td>
                             </tr>
                           );
@@ -594,7 +614,19 @@ export default function CmpManagerView({ token }: CmpManagerViewProps) {
                                 {log.privacy_policy_accepted ? 'Aceptado' : 'No aceptado'}
                               </span>
                             </td>
-                            <td className="p-3 text-slate-400 font-bold">{log.privacy_policy_version}</td>
+                            <td className="p-3 text-slate-400">
+                              <span className="block font-bold">{log.privacy_policy_version}</span>
+                              <span className="block text-[9px] text-slate-500">Versión de configuración del servidor</span>
+                              <span className="block text-[9px] text-slate-500">
+                                Informada por navegador: {log.declared_policy_version || 'No informada'}
+                                {log.declared_policy_version_matches_config === null || log.declared_policy_version_matches_config === undefined
+                                  ? ''
+                                  : log.declared_policy_version_matches_config ? ' (coincide)' : ' (no coincide)'}
+                              </span>
+                              <span className="block text-[9px] text-slate-500">
+                                {log.evidence_source === 'browser_declared' ? 'Preferencias declaradas por cliente' : 'Registro histórico sin clasificar'}
+                              </span>
+                            </td>
                             <td className="p-3">
                               <span className={`border text-[9px] font-bold px-1.5 py-0.5 rounded ${log.marketing_opt_in ? 'bg-slate-950/80 text-emerald-450 border-emerald-900/30' : 'bg-slate-950/20 text-slate-500 border-slate-800'}`}>
                                 {log.marketing_opt_in ? 'Opt-in' : 'Opt-out'}

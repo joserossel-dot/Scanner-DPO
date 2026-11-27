@@ -10,7 +10,7 @@
 - [x] Roadmap inicial y criterios de salida del MVP definidos.
 - [x] Riesgos principales identificados: configuración pública/API key, integridad de eventos públicos, aislamiento entre organizaciones, SSRF, artefactos versionados y fecha normativa chilena.
 - [ ] Segmento inicial de clientes confirmado por el usuario. Recomendación pendiente de validar: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
-- [x] Implementación del plan iniciada en código: la configuración CMP pública excluye `api_key`; el envío público de capacitación valida datos y deriva la organización desde el dominio. **Cambios locales probados; no se ha hecho commit, push ni despliegue.**
+- [x] Implementación del plan iniciada en código: la configuración CMP pública excluye `api_key`; capacitación, consentimiento CMP y consentimientos de formulario validan datos y vinculan registros al tenant desde configuración del servidor. Cambios probados localmente y mantenidos en una rama de trabajo; no implica merge ni despliegue.
 
 ## Fase 0 — Seguridad antes de datos reales
 
@@ -18,9 +18,11 @@
 - [x] Cambiar `GET /api/config/:domain` para devolver únicamente configuración pública del widget; nunca secretos ni claves con permisos de lectura. Se usa SELECT de columnas explícitas, serializador de allowlist y `Cache-Control: no-store`.
 - [x] Separar la identificación pública del dominio de la clave administrativa: la respuesta del widget no contiene la clave; las rutas autenticadas de administración no se cambiaron.
 - [ ] Rotar credenciales si se confirma que una clave sensible fue expuesta.
-- [ ] Revisar consentimiento y formularios: validación de esquema, dominio y versión; controles antirrepetición; límites de frecuencia y tamaño; logging seguro.
+- [x] Revisar consentimiento y formularios: endpoints validan esquema, dominio y versión configurada; límites de frecuencia usan Redis compartido en producción; las respuestas no devuelven la fila con PII y el registro distingue versión de servidor de versión declarada.
+- [ ] Definir y validar idempotencia/antirrepetición sin bloquear cambios legítimos posteriores de preferencias; validar la migración `021` en entorno controlado.
 - [x] Capacitación pública: validar entrada, asociar `organization_id` desde configuración del servidor y no devolver PII; materiales públicos responden solo campos necesarios.
-- [ ] Capacitación pública: falta rate limiting/controles de abuso; definir primero la topología de proxy y rate-limit compartido.
+- [x] Capacitación pública: rate limiting de 100 solicitudes por IP cada 15 minutos mediante Redis compartido en producción; el endpoint deriva la IP de `req.ip`, sin confiar en `X-Forwarded-For` arbitrario.
+- [ ] Confirmar topología del proxy y configurar saltos confiables antes de producción; probar límites con IP cliente real y múltiples instancias.
 - [ ] Confirmar la necesidad, finalidad y retención de nombre/correo de empleados en capacitación.
 - [x] Los nuevos registros de capacitación quedan asociados al `organization_id` resuelto por el servidor; no se emiten certificados automáticamente desde este endpoint.
 
@@ -131,3 +133,6 @@
 
 
 **Actualización 26-11-2026:** la revisión independiente detectó que el cuestionario permite tres alternativas; el backend ahora acepta índices 0–2 y prueba la opción 2. Se agregó la migración `020` para asignar filas históricas de capacitación solo si el dominio corresponde a una organización única; no se ejecutó contra ninguna base de datos y aún se debe cuantificar/reconciliar cualquier fila huérfana. Resultado actualizado: 11 pruebas focalizadas aprobadas. Siguen pendientes la validación bajo el rol/RLS real y los controles de frecuencia/abuso.
+
+
+**Actualización 27-11-2026:** consentimiento CMP y formularios ya validan dominio, acción, versión configurada y límites de campos; la versión informada por el navegador se almacena aparte, junto al resultado de comparación con configuración del servidor y procedencia de evidencia. El panel distingue esos valores. Los límites son 300 CMP, 60 formularios y 100 envíos de capacitación por IP cada 15 minutos, con Redis compartido en producción y `req.ip` (sin confianza implícita en `X-Forwarded-For`). `npm run build` y `npm test` completos pasaron (80 pruebas backend); el build frontend presenta solo la advertencia existente de bundle >500 kB. La migración `021` no se ejecutó contra ninguna base; continúan pendientes la validación con RLS/rol reales, la topología del proxy, idempotencia, revisión/retención de PII y rotación de claves antiguas.

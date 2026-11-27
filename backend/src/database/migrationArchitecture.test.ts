@@ -32,3 +32,14 @@ test('employee training backfill only assigns unambiguous domain ownership', asy
   assert.match(sql, /RAISE WARNING/i);
   assert.doesNotMatch(sql, /^\s*(?:DROP|TRUNCATE|DELETE)\b/im);
 });
+
+test('consent evidence provenance separates browser declarations from server configuration', async () => {
+  const sql = await readFile(path.resolve(process.cwd(), 'src/database/migrations/021_consent_evidence_provenance.sql'), 'utf8');
+  for (const table of ['consent_logs', 'form_consent_logs']) {
+    assert.match(sql, new RegExp(`ALTER TABLE ${table}[\\s\\S]*?declared_policy_version VARCHAR\\(50\\)`, 'i'));
+    assert.match(sql, new RegExp(`ALTER TABLE ${table}[\\s\\S]*?declared_policy_version_matches_config BOOLEAN`, 'i'));
+    assert.match(sql, new RegExp(`evidence_source VARCHAR\\(30\\) NOT NULL DEFAULT 'legacy_unclassified'`, 'i'));
+    assert.match(sql, new RegExp(`policy_version_source VARCHAR\\(30\\) NOT NULL DEFAULT 'legacy_unclassified'`, 'i'));
+  }
+  assert.doesNotMatch(sql, /^\s*(?:DROP|TRUNCATE|DELETE)\b/im);
+});

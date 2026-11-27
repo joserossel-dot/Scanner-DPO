@@ -10,10 +10,12 @@
 - [ ] Antes de desplegar el cambio, coordinar la rotación/invalidez de claves que pudieron quedar expuestas por versiones anteriores y comprobar si hay integraciones B2B que las usan.
 
 ### Registros de consentimiento y formularios mantienen integridad razonable
-- [ ] Los endpoints públicos de consentimiento y formularios validan el dominio/configuración, la versión de política y el esquema/longitud de los datos recibidos.
-- [ ] Se documentan límites de frecuencia y controles antirrepetición apropiados sin tratar CORS u `Origin` como autenticación.
-- [ ] Las pruebas cubren aceptación, rechazo, revocación y payloads inválidos.
-- [ ] Los registros distinguen los valores declarados por el navegador de cualquier comprobación efectivamente realizada por el servidor.
+- [x] Los endpoints públicos de consentimiento CMP y formularios validan dominio configurado, versión de política guardada en servidor, acción permitida, tipos y longitudes; no aceptan valores improvisados ni versiones inválidas del navegador.
+- [x] Los endpoints aplican límites por IP con `express-rate-limit` y almacén Redis compartido en producción (CMP: 300; formularios: 60; capacitación: 100 por 15 minutos); usan `req.ip`, no un `X-Forwarded-For` arbitrario. CORS/`Origin` no se usan como autenticación.
+- [x] Las pruebas cubren preferencias guardadas/aceptadas y rechazadas, revocación, ambas opciones de consentimiento de formulario y payloads inválidos.
+- [x] Los registros nuevos conservan por separado la versión declarada por el navegador y la versión configurada por servidor, el resultado de comparar ambas y las fuentes de evidencia; las preferencias y respuestas quedan identificadas como declaraciones del cliente, no como verificación de identidad.
+- [ ] Validar la migración `021` en un entorno controlado y revisar cómo queda la evidencia histórica; confirmar topología de proxy y decidir almacenamiento compartido/umbrales de rate limiting para despliegue multi-instancia.
+- [ ] Definir y validar idempotencia/antirrepetición del registro sin bloquear cambios legítimos posteriores de preferencias; los límites de frecuencia actuales no reemplazan esta protección.
 
 ### Envío público de capacitación no acepta registros arbitrarios ni expone PII
 - [x] El envío valida límites de nombre/correo/cliente, normaliza el email, exige declaración booleana `true` y exactamente cinco índices enteros entre 0 y 2, de acuerdo con las tres opciones visibles del formulario.
@@ -21,7 +23,8 @@
 - [x] Los materiales públicos seleccionan solo `client_id`, `presentation_url` y `policy_text`, no columnas internas.
 - [x] Migración `020` asigna `organization_id` a filas históricas solo cuando el dominio corresponde a una única organización; deja los casos ambiguos/sin correspondencia sin modificar y emite advertencia.
 - [ ] Ejecutar/verificar el backfill en un entorno controlado, cuantificar filas históricas sin correspondencia y confirmar acceso con el rol/RLS efectivo.
-- [ ] Añadir y verificar límites de frecuencia/abuso del envío una vez definida la confianza de proxy y el backend de rate limit.
+- [x] El envío público de capacitación usa límites de frecuencia con `express-rate-limit` y almacén Redis compartido en producción (100 por IP cada 15 minutos); `req.ip` no confía en `X-Forwarded-For` si la topología no se ha declarado.
+- [ ] Confirmar la topología de proxy y configurar los saltos de proxy de confianza antes de producción; validar límites con IP cliente real y carga de varias instancias.
 
 ### Aislamiento entre organizaciones es efectivo en runtime
 - [ ] Rol de base de datos, RLS, contexto transaccional y filtros de organización funcionan como una sola estrategia en las rutas privadas.

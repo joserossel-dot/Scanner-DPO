@@ -7,6 +7,12 @@ import { resolveActiveOrganization, requireOrganizationPermission } from '../ten
 import { sendLeadAlert } from '../services/emailService.js';
 import { serializePublicSiteConfig } from '../services/publicSiteConfig.js';
 import { gradePublicTrainingAnswers, validatePublicTrainingSubmission } from '../services/publicTrainingSubmission.js';
+import {
+  validateConfiguredPolicyVersion,
+  validatePublicConsentSubmission,
+  validatePublicFormConsentSubmission
+} from '../services/publicConsentSubmission.js';
+import { createRateLimitStore } from '../security/rateLimitStore.js';
 import rateLimit from 'express-rate-limit';
 import crypto from 'crypto';
 
@@ -23,6 +29,30 @@ const publicArcoLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 10,
   message: { error: 'Demasiados intentos de solicitudes ARCO+ desde esta IP. Intente nuevamente en 15 minutos.' }
+});
+
+// Express's default trust-proxy=false ignores caller-supplied forwarded headers. Use
+// the shared Redis store in production; trusted proxy hops must be configured only
+// after confirming the deployment topology.
+const publicConsentLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  store: createRateLimitStore('public-consent'),
+  message: { error: 'Demasiados registros de consentimiento desde esta IP. Intente nuevamente más tarde.' }
+});
+
+const publicFormConsentLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  store: createRateLimitStore('public-form-consent'),
+  message: { error: 'Demasiados registros de formulario desde esta IP. Intente nuevamente más tarde.' }
+});
+
+const publicTrainingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  store: createRateLimitStore('public-training'),
+  message: { error: 'Demasiados envíos de capacitación desde esta IP. Intente nuevamente más tarde.' }
 });
 
 // Helper to parse JSON values safely
@@ -601,67 +631,68 @@ router.post('/free-scan', publicScanLimiter, async (req, res) => {
 });
 
 // 13. Public B2B Consent Collection (CORS flexible)
-router.post('/consent/collect', async (req: any, res) => {
-  const { client_id, domain: reqDomain, consent_token, preferences, userAgent, policyVersion } = req.body;
-  const domain = reqDomain || client_id || 'localhost';
-
-  // Get real IP
-  const rawIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim()
-    || req.socket.remoteAddress
-    || 'unknown';
-  const salt = process.env.CONSENT_HASH_SALT || 'dev_only_change_in_prod';
-  const ipHash = crypto.createHash('sha256').update(rawIp + salt).digest('hex');
-
-  // Compute consent token if not sent
-  const finalToken = consent_token || crypto.createHash('md5').update(ipHash + domain).digest('hex');
-
-  // Parse and map granular preferences (essential, analytics/analytical, marketing)
-  const finalPreferences = preferences || req.body.consentTypes || {
-    essential: true,
-    analytical: false,
-    marketing: false
-  };
-
-  if (finalPreferences.analytics !== undefined && finalPreferences.analytical === undefined) {
-    finalPreferences.analytical = finalPreferences.analytics;
-  }
-  if (finalPreferences.analytical !== undefined && finalPreferences.analytics === undefined) {
-    finalPreferences.analytics = finalPreferences.analytical;
-  }
+router.post('/consent/collect', publicConsentLimiter, async (req: any, res) => {
+  const parsed = validatePublicConsentSubmission(req.body);
+  if (!parsed.valid) return res.status(400).json({ error: parsed.error });
+  const submission = parsed.value;
 
   try {
     const db = getDb();
-
-    // Fetch dynamic policy version or use default/supplied
     const configRes = await db.query(
       'SELECT policy_version, organization_id FROM site_configs WHERE domain = $1',
-      [domain]
+      [submission.domain]
     );
     if (!configRes.rowCount || !configRes.rows[0].organization_id) {
       return res.status(404).json({ error: 'El dominio no está configurado para registrar preferencias.' });
     }
-    const currentPolicyVersion = policyVersion || configRes.rows[0]?.policy_version || 'sin_version_registrada';
-    const action = req.body.action === 'REVOKED' ? 'REVOKED' : 'PREFERENCES_SAVED';
+    const currentPolicyVersion = validateConfiguredPolicyVersion(configRes.rows[0].policy_version);
+    if (!currentPolicyVersion) {
+      return res.status(409).json({ error: 'La versión de política del dominio no está configurada correctamente.' });
+    }
 
-    const result = await db.query(`
-      INSERT INTO consent_logs (domain, ip_hash, consent_types, user_agent, policy_version, consent_token, organization_id, action)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-      RETURNING *
+    // Use Express's resolved IP, not an arbitrary X-Forwarded-For value.
+    const rawIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const salt = process.env.CONSENT_HASH_SALT || 'dev_only_change_in_prod';
+    const ipHash = crypto.createHash('sha256').update(rawIp + salt).digest('hex');
+    const consentToken = submission.consentToken || crypto.randomUUID();
+    const declaredPolicyVersionMatchesConfig = submission.declaredPolicyVersion === null
+      ? null
+      : submission.declaredPolicyVersion === currentPolicyVersion;
+    const headerUserAgent = req.headers['user-agent'];
+    const userAgent = submission.userAgent || (typeof headerUserAgent === 'string' ? headerUserAgent.slice(0, 500) : '');
+
+    await db.query(`
+      INSERT INTO consent_logs
+        (domain, ip_hash, consent_types, user_agent, policy_version, consent_token,
+         organization_id, action, declared_policy_version, declared_policy_version_matches_config,
+         evidence_source, policy_version_source)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'browser_declared', 'server_config')
     `, [
-      domain,
+      submission.domain,
       ipHash,
-      JSON.stringify(finalPreferences),
-      userAgent || req.headers['user-agent'] || '',
+      JSON.stringify(submission.preferences),
+      userAgent,
       currentPolicyVersion,
-      finalToken,
+      consentToken,
       configRes.rows[0].organization_id,
-      action
+      submission.action,
+      submission.declaredPolicyVersion,
+      declaredPolicyVersionMatchesConfig
     ]);
 
-    res.json({ success: true, log: result.rows[0] });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(201).json({
+      success: true,
+      action: submission.action,
+      evidence_source: 'browser_declared',
+      policy_version: currentPolicyVersion,
+      policy_version_source: 'server_config',
+      declared_policy_version: submission.declaredPolicyVersion,
+      declared_policy_version_matches_config: declaredPolicyVersionMatchesConfig
+    });
   } catch (error: any) {
     console.error('Error in consent collect route:', error.message);
-    res.status(500).json({ error: error.message });
+    return res.status(500).json({ error: 'No fue posible registrar el consentimiento.' });
   }
 });
 
@@ -733,6 +764,10 @@ router.get('/consent/logs', async (req: any, res) => {
       consent_types: safeParseJson(r.consent_types),
       user_agent: r.user_agent,
       policy_version: r.policy_version,
+      declared_policy_version: r.declared_policy_version,
+      declared_policy_version_matches_config: r.declared_policy_version_matches_config,
+      evidence_source: r.evidence_source,
+      policy_version_source: r.policy_version_source,
       action: r.action,
       created_at: r.timestamp
     })));
@@ -742,60 +777,67 @@ router.get('/consent/logs', async (req: any, res) => {
 });
 
 // 15. Public Form Consent Collection (CORS flexible)
-router.post('/consent/form-collect', async (req: any, res) => {
-  const { client_id, user_identifier, privacy_policy_accepted, privacy_policy_version, marketing_opt_in, form_id } = req.body;
-  
-  if (!client_id || !user_identifier || privacy_policy_accepted === undefined || marketing_opt_in === undefined) {
-    return res.status(400).json({ error: 'Faltan parámetros obligatorios de consentimiento de formulario.' });
-  }
-
-  // Get real IP
-  const rawIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim()
-    || req.socket.remoteAddress
-    || 'unknown';
-  const salt = process.env.CONSENT_HASH_SALT || 'dev_only_change_in_prod';
-  const ipHash = crypto.createHash('sha256').update(rawIp + salt).digest('hex');
+router.post('/consent/form-collect', publicFormConsentLimiter, async (req: any, res) => {
+  const parsed = validatePublicFormConsentSubmission(req.body);
+  if (!parsed.valid) return res.status(400).json({ error: parsed.error });
+  const submission = parsed.value;
 
   try {
     const db = getDb();
-    
-    // Fetch policy version from config if not supplied
-    let currentPolicyVersion = privacy_policy_version;
-    if (!currentPolicyVersion) {
-      const configRes = await db.query(
-        'SELECT policy_version, organization_id FROM site_configs WHERE domain = $1',
-        [client_id]
-      );
-      currentPolicyVersion = configRes.rows[0]?.policy_version || 'sin_version_registrada';
-    }
     const configRes = await db.query(
-      'SELECT organization_id FROM site_configs WHERE domain = $1', [client_id]
+      'SELECT policy_version, organization_id FROM site_configs WHERE domain = $1',
+      [submission.clientId]
     );
     if (!configRes.rowCount || !configRes.rows[0].organization_id) {
       return res.status(404).json({ error: 'El dominio no está configurado para registrar preferencias.' });
     }
-    const action = req.body.action === 'REVOKED' ? 'REVOKED' : 'PREFERENCES_SAVED';
+    const currentPolicyVersion = validateConfiguredPolicyVersion(configRes.rows[0].policy_version);
+    if (!currentPolicyVersion) {
+      return res.status(409).json({ error: 'La versión de política del dominio no está configurada correctamente.' });
+    }
 
-    const result = await db.query(`
-      INSERT INTO form_consent_logs (client_id, user_identifier, privacy_policy_accepted, privacy_policy_version, marketing_opt_in, form_id, ip_hash, organization_id, action)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-      RETURNING *
+    // Do not trust a caller-supplied forwarded-IP header without a verified proxy configuration.
+    const rawIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const salt = process.env.CONSENT_HASH_SALT || 'dev_only_change_in_prod';
+    const ipHash = crypto.createHash('sha256').update(rawIp + salt).digest('hex');
+    const declaredPolicyVersionMatchesConfig = submission.declaredPolicyVersion === null
+      ? null
+      : submission.declaredPolicyVersion === currentPolicyVersion;
+
+    await db.query(`
+      INSERT INTO form_consent_logs
+        (client_id, user_identifier, privacy_policy_accepted, privacy_policy_version,
+         marketing_opt_in, form_id, ip_hash, organization_id, action,
+         declared_policy_version, declared_policy_version_matches_config,
+         evidence_source, policy_version_source)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'browser_declared', 'server_config')
     `, [
-      client_id,
-      user_identifier,
-      privacy_policy_accepted,
+      submission.clientId,
+      submission.userIdentifier,
+      submission.privacyPolicyAccepted,
       currentPolicyVersion,
-      marketing_opt_in,
-      form_id || 'default_contact_form',
+      submission.marketingOptIn,
+      submission.formId,
       ipHash,
       configRes.rows[0].organization_id,
-      action
+      submission.action,
+      submission.declaredPolicyVersion,
+      declaredPolicyVersionMatchesConfig
     ]);
 
-    res.json({ success: true, log: result.rows[0] });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(201).json({
+      success: true,
+      action: submission.action,
+      evidence_source: 'browser_declared',
+      policy_version: currentPolicyVersion,
+      policy_version_source: 'server_config',
+      declared_policy_version: submission.declaredPolicyVersion,
+      declared_policy_version_matches_config: declaredPolicyVersionMatchesConfig
+    });
   } catch (error: any) {
     console.error('Error in form consent collect route:', error.message);
-    res.status(500).json({ error: error.message });
+    return res.status(500).json({ error: 'No fue posible registrar el consentimiento del formulario.' });
   }
 });
 
@@ -862,7 +904,7 @@ router.get('/consent/form-logs', async (req: any, res) => {
 });
 
 // 17. Submit Employee Training Answers & Declaration (Public)
-router.post('/training/submit', async (req: any, res) => {
+router.post('/training/submit', publicTrainingLimiter, async (req: any, res) => {
   const parsed = validatePublicTrainingSubmission(req.body);
   if (!parsed.valid) return res.status(400).json({ error: parsed.error });
 
