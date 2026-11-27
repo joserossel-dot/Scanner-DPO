@@ -46,7 +46,8 @@
 
 ### Recorrido autoguiado único
 - [x] Segmento inicial confirmado por el usuario: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
-- [ ] Definir criterios de admisibilidad y los tratamientos/industrias que deben derivarse a evaluación especializada.
+- [x] Documentar una propuesta provisional de rutas de admisibilidad, derivación especializada, información incompleta y brechas de `SME_SCOPE_V2` en `docs/admisibilidad-mvp-segmento-inicial.md`; la propuesta no se presenta como determinación jurídica ni altera aún las reglas del sistema.
+- [ ] Validar los límites comerciales y los activadores de revisión especializada; definir los destinos de empresas fuera del segmento y de respuestas incompletas antes de implementar/versionar las reglas.
 - [ ] El producto conduce desde registro y admisibilidad hasta perfil, actividades, hallazgos, tareas y borradores en una ruta principal que permite guardar, pausar, retomar y delegar.
 - [ ] Las respuestas “No sé” se convierten en tareas; los hallazgos del escáner no se tratan como hechos confirmados.
 

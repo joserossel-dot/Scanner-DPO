@@ -34,6 +34,13 @@ El paquete estándar está dirigido a una persona jurídica que:
 - pueda atender requerimientos internos dentro de los plazos definidos en el
   servicio.
 
+Para el piloto autoguiado inicial, el segmento comercial se restringe a pymes
+chilenas de servicios profesionales o digitales, con sitio web y tratamientos
+preliminarmente de complejidad baja/media. Este filtro de producto es más
+estrecho que el perfil genérico del servicio y no equivale a una conclusión
+jurídica; la propuesta provisional y las brechas del motor vigente se describen
+en `docs/admisibilidad-mvp-segmento-inicial.md`.
+
 ### 2.2 Resultado de admisibilidad
 
 El onboarding debe producir una de estas decisiones:

@@ -50,7 +50,9 @@
 ## Fase 1 — Recorrido autoguiado único
 
 - [x] Segmento inicial: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
-- [ ] Definir y validar los criterios de admisibilidad y las industrias/casos que se derivan a revisión especializada.
+- [x] Documentar la propuesta provisional de admisibilidad, derivación, información incompleta y brechas del motor actual en `docs/admisibilidad-mvp-segmento-inicial.md`, sin convertirla en diagnóstico jurídico ni activar filtros nuevos.
+- [ ] Validar umbrales comerciales, actividades incluidas, activadores de revisión profesional y rutas para empresas fuera del segmento o con respuestas incompletas.
+- [ ] Implementar y versionar las reglas validadas; los datos omitidos o “No sé” no pueden generar automáticamente una admisibilidad estándar.
 - [ ] Dibujar el recorrido único: registro → admisibilidad → perfil de empresa → actividades → hallazgos → plan/tareas → documentos.
 - [ ] Unificar el cuestionario adaptativo como experiencia principal y retirar gradualmente el cuestionario legado.
 - [ ] Implementar una pregunta principal por paso, respuestas Sí/No/No sé/No aplica y explicación contextual.
@@ -128,9 +130,10 @@
 
 ## Siguiente decisión requerida
 
-- [ ] Confirmar o cambiar el segmento inicial recomendado: pymes de servicios profesionales/digitales con sitio web y complejidad baja/media.
+- [x] Confirmar el segmento inicial: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
+- [ ] Validar los criterios comerciales y de revisión profesional de `docs/admisibilidad-mvp-segmento-inicial.md` antes de implementar filtros automáticos.
 
-**Nota de seguimiento:** checklist y TODO permanecen en el clon local. Se modificó localmente el código del endpoint público de configuración CMP y de las rutas de capacitación (validación, asociación de tenant y proyección de materiales). Pasaron 6 pruebas focalizadas; la suite completa del backend sigue bloqueada por dependencias locales faltantes/incompatibles. No se hizo commit, push ni despliegue. Las casillas `[x]` corresponden solo a resultados con evidencia local; los límites de abuso, la revisión de consentimiento/formularios, la rotación de claves históricas y la validación integral siguen abiertos.
+**Nota histórica (26-11-2026):** el primer corte del checklist se creó antes de completar la suite. Los avances posteriores y el estado vigente se registran en la actualización del 27-11; la migración `021` sigue sin ejecutarse y no se ha hecho merge ni despliegue.
 
 
 **Actualización 26-11-2026:** la revisión independiente detectó que el cuestionario permite tres alternativas; el backend ahora acepta índices 0–2 y prueba la opción 2. Se agregó la migración `020` para asignar filas históricas de capacitación solo si el dominio corresponde a una organización única; no se ejecutó contra ninguna base de datos y aún se debe cuantificar/reconciliar cualquier fila huérfana. Resultado actualizado: 11 pruebas focalizadas aprobadas. Siguen pendientes la validación bajo el rol/RLS real y los controles de frecuencia/abuso.
