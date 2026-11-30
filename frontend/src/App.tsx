@@ -146,12 +146,17 @@ const DEV_DOMAIN_PARAM = (typeof window !== 'undefined' && (window.location.host
   ? '?domain=localhost:3000'
   : '';
 
+type DashboardTab = 'service' | 'scanner' | 'diagnosis' | 'remediation' | 'dpo' | 'dossier' | 'ropa' | 'admin' | 'cmp' | 'training';
+const isDashboardTab = (value: string | null, isSuperadmin: boolean): value is DashboardTab =>
+  ['service', 'scanner', 'diagnosis', 'remediation', 'dpo', 'dossier', 'ropa', 'cmp', 'training'].includes(value || '') ||
+  (value === 'admin' && isSuperadmin);
+
 
 interface DashboardProps {
   token: string | null;
   user: any;
   onLogout: () => void;
-  initialTab?: 'service' | 'scanner' | 'diagnosis' | 'remediation' | 'dpo' | 'dossier' | 'ropa' | 'admin';
+  initialTab?: DashboardTab;
 }
 
 export function Dashboard({ token, user, onLogout, initialTab }: DashboardProps) {
@@ -161,7 +166,32 @@ export function Dashboard({ token, user, onLogout, initialTab }: DashboardProps)
   // Lexically shadow the global fetch with our centralized authenticated fetch helper
   const fetch = authFetch;
 
-  const [activeTab, setActiveTab] = useState<'service' | 'scanner' | 'diagnosis' | 'remediation' | 'dpo' | 'dossier' | 'ropa' | 'admin' | 'cmp' | 'training'>(initialTab || 'service');
+  const [activeTab, setActiveTabState] = useState<DashboardTab>(() => {
+    const requestedTab = new URLSearchParams(location.search).get('tab');
+    return isDashboardTab(requestedTab, user?.role === 'superadmin') ? requestedTab : initialTab || 'service';
+  });
+  const setActiveTab = (tab: DashboardTab) => {
+    if (tab === 'admin' && user?.role !== 'superadmin') return;
+    setActiveTabState(tab);
+    const params = new URLSearchParams(location.search);
+    if (params.get('tab') !== tab) {
+      params.set('tab', tab);
+      const query = params.toString();
+      navigate({ pathname: location.pathname, search: query ? `?${query}` : '', hash: location.hash });
+    }
+  };
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const requestedTab = params.get('tab');
+    const allowedTab = isDashboardTab(requestedTab, user?.role === 'superadmin');
+    if (requestedTab && !allowedTab) {
+      params.delete('tab');
+      const query = params.toString();
+      navigate({ pathname: location.pathname, search: query ? `?${query}` : '', hash: location.hash }, { replace: true });
+    }
+    const nextTab = allowedTab ? requestedTab : initialTab || 'service';
+    setActiveTabState(current => current === nextTab ? current : nextTab);
+  }, [location.search, location.pathname, location.hash, initialTab, user?.role, navigate]);
   const [remediationSubTab, setRemediationSubTab] = useState<'cmp' | 'arco' | 'transfers' | 'policies' | 'contracts'>('cmp');
   const [diagnosisViewMode, setDiagnosisViewMode] = useState<'overview' | 'questionnaire'>('overview');
   

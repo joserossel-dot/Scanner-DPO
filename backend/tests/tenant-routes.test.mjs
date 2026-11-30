@@ -54,6 +54,26 @@ test('eligibility review and activation require the current rules version', asyn
   assert.match(source, /latest_assessment\.decision IN \('STANDARD', 'STANDARD_WITH_ADDON'\)/);
 });
 
+test('discovery session recovery returns tenant-owned processes and only edits unmapped ones', async () => {
+  const source = await readFile(routePath('discovery'), 'utf8');
+  assert.match(source, /import \{ withOrganizationTransaction \}/);
+  assert.equal((source.match(/withOrganizationTransaction\(/g) || []).length, 6);
+  assert.match(source, /set_config\('app\.organization_id', \$1, true\)/);
+  assert.match(source, /pg_advisory_xact_lock\(2107038, hashtext\(\$1\)\)/);
+  assert.match(source, /SELECT \* FROM discovery_sessions WHERE organization_id = \$1 AND status = 'IN_PROGRESS'/);
+  assert.match(source, /Error fetching current discovery session/);
+  assert.match(source, /router\.get\('\/sessions\/:id'[\s\S]*discovered_processes WHERE session_id = \$1 AND organization_id = \$2/);
+  assert.match(source, /router\.put\('\/processes\/:id\/answers'/);
+  assert.match(source, /mapped_flow_id IS NULL/);
+});
+
+test('saving a new discovery process promotes it to an editable persisted record', async () => {
+  const source = await readFile(new URL('../../frontend/src/pages/dashboard/components/BusinessDiscoveryQuestionnaire.tsx', import.meta.url), 'utf8');
+  assert.match(source, /sessions\/\$\{started\.id\}/);
+  assert.match(source, /setProcesses\(Array\.isArray\(activeSession\.processes\)/);
+  assert.match(source, /if \(!isEditing\) setSelected\(current => current && current\.code === selected\.code \? \{ \.\.\.current, id: saved\.id \} : current\)/);
+});
+
 test('RoPA writes the expanded data-flow fields within the active organization', async () => {
   const source = await readFile(routePath('ropa'), 'utf8');
   for (const field of [

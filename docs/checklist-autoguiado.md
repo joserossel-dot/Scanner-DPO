@@ -57,10 +57,11 @@
 - [ ] Incorporar y validar la captura del sitio web, su relación con el segmento inicial y una salida de onboarding diferenciada; el sitio web aún no se captura ni evalúa.
 - [ ] Versionar los criterios comerciales y los activadores que se validen; no permitir que datos incompletos sobre sitio, segmento o factores de riesgo produzcan una admisibilidad estándar.
 - [x] Mapear el recorrido actualmente implementado, sus persistencias y quiebres de continuidad desde registro hasta documentos en `docs/recorrido-autoguiado-actual.md`; el mapa no implica que ya exista una ruta única.
+- [x] La pestaña del dashboard se conserva en la URL y el cuestionario adaptativo recupera la sesión actual y sus actividades guardadas; los procesos no mapeados se pueden retomar/editar y los ya mapeados quedan en lectura.
 - [ ] Diseñar e implementar la ruta única: registro → admisibilidad → perfil → actividades → hallazgos → plan/tareas → documentos, con estado persistente y opción de retomar.
 - [ ] Unificar el cuestionario adaptativo como experiencia principal y retirar gradualmente el cuestionario legado.
 - [ ] Implementar una pregunta principal por paso, respuestas Sí/No/No sé/No aplica y explicación contextual.
-- [ ] Habilitar guardar, pausar, retomar y delegar secciones por área/responsable.
+- [ ] Habilitar pausa/reapertura de sesiones, retomar etapas distintas de la pestaña/sesión actual y delegar secciones por área/responsable.
 - [ ] Convertir cada “No sé” en una tarea concreta con responsable sugerido, no en “no existe”.
 - [ ] Marcar cada hecho como declarado, detectado, inferido, confirmado o respaldado por evidencia.
 - [ ] Probar un prototipo con cinco personas del segmento objetivo antes de ampliar el desarrollo.
@@ -153,3 +154,15 @@
 
 
 **Actualización 27-11-2026 (mapa del recorrido):** se documentaron las pantallas, endpoints, persistencias y cortes entre admisibilidad, descubrimiento, escáner, tareas y documentos en `docs/recorrido-autoguiado-actual.md`. Esto completa el mapeo del recorrido existente, no el diseño/implementación de la ruta unificada. El desempate de evaluación visible coincide con activación; build y 84 pruebas pasan. No hubo migraciones ni despliegue.
+
+
+**Actualización 27-11-2026 (reanudación técnica):** las pestañas del dashboard se guardan en `?tab=...`; el descubrimiento rehidrata la sesión vigente y recupera actividades guardadas, permite editar procesos no mapeados y no afirma que los “No sé” ya sean tareas. La ruta unificada, pausa/delegación y la conexión de hallazgos con tareas siguen pendientes.
+
+
+**Validación 27-11-2026:** `npm run build` y `npm test` pasaron tras estos cambios (85 pruebas backend). Sigue la advertencia de bundle frontend >500 kB; no hubo migraciones ni despliegue.
+
+
+**Actualización 30-11-2026 (continuidad, concurrencia y tenancy):** al dashboard ya conserva la pestaña por `?tab=...`; la UI espera a rehidratar la sesión y procesos antes de habilitar actividades, y muestra el error si falla la recuperación. El inicio se difiere hasta que la persona elige una actividad; el backend serializa la creación/reutilización de sesiones en curso por organización con advisory lock. Las seis lecturas/escrituras tenant-owned de sesiones y procesos usan transacciones que fijan `app.organization_id`; `map-draft` fija el mismo contexto en su transacción manual. Build y suite completa pasan (85 pruebas backend). Esto cubre el descubrimiento, no la estrategia RLS de toda la aplicación ni pruebas negativas con el rol de producción; la verificación multi-tenant integral sigue abierta. No se ejecutaron migraciones ni despliegues; continúa la advertencia de bundle >500 kB.
+
+
+**Cierre de revisión 30-11-2026:** una revisión independiente detectó que repetir Guardar en un proceso nuevo podía crear registros/borradores duplicados. Tras corregirlo, la primera respuesta exitosa promueve la selección a edición usando el ID persistido, se bloquea el cambio de actividad durante el guardado y se rehidratan procesos incluso al reutilizar una sesión existente. Se añadió una regresión de contrato; `npm run build` y `npm test` pasan (86 pruebas backend). La advertencia del bundle >500 kB permanece; no se ejecutaron migraciones ni despliegues.

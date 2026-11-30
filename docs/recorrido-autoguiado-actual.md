@@ -36,10 +36,10 @@ El diagrama muestra componentes y persistencias; no implica que todos los usuari
 
 | Etapa actual | UI y API principales | Qué persiste y estado del flujo |
 |---|---|---|
-| Registro/login y organización | `/register`, `/login`; `POST /api/auth/register`, `POST /api/auth/login` | El registro crea usuario, organización, membresía owner y organización por defecto. El login requiere verificación. La UI protege `/dashboard`, pero el selector de organización no está expuesto y la pestaña elegida no se conserva como ruta profunda. |
+| Registro/login y organización | `/register`, `/login`; `POST /api/auth/register`, `POST /api/auth/login` | El registro crea usuario, organización, membresía owner y organización por defecto. El login requiere verificación. La UI protege `/dashboard`; la pestaña se conserva en `?tab=...` y admite recarga/enlace directo. El selector de organización sigue sin estar expuesto. |
 | Workspace y admisibilidad | Pestaña Servicio; `GET /api/service/workspace`, `POST /api/service/eligibility` | La ficha admite identidad y contactos. La admisibilidad V3 pide trabajadores, actividad, operación en Chile y revisión explícita de riesgos; guarda respuestas y versión. “No sé” o actividades fuera de las dos categorías iniciales derivan a revisión humana. La evaluación no confirma cumplimiento ni completa el criterio de sitio web. |
 | Activación del servicio | Revisión por rol `service.review`; endpoint de activación del workspace | Se exige revisión profesional. Las evaluaciones heredadas no se pueden aprobar/activar y la activación usa la última evaluación vigente, con decisión elegible. Una vez activo, el sistema crea tareas/calendario de servicio. |
-| Descubrimiento adaptativo | Pestaña Diagnóstico; `GET /api/discovery/schema`, sesiones y procesos | Persiste sesión, respuestas, desconocidos y completitud; el mapeo puede crear borradores de procesos/flujo RoPA. La pantalla carga la sesión actual, pero no reconstruye/lista sus procesos al volver ni presenta un ciclo completo de editar y retomar. Los desconocidos quedan como `unknown_fields`; no se crea una tarea concreta por cada uno. |
+| Descubrimiento adaptativo | Pestaña Diagnóstico; `GET /api/discovery/schema`, sesiones y procesos | Persiste sesión, respuestas, desconocidos y completitud; al volver, la UI recupera la sesión actual y sus procesos. Permite reabrir/editar procesos no mapeados y generar borradores RoPA. Procesos ya mapeados quedan en solo lectura; los desconocidos aún no crean tareas concretas. |
 | Cuestionario legado | Panel “cuestionario especializado anterior”; `POST /api/reports/evaluate` | Guarda respuestas, hallazgos y `action_plan` en `audit_reports`; puede proponer borradores RoPA. Es un segundo carril y guarda al enviar, no cada cambio. El endpoint de diagnóstico combina cuestionario y último escaneo. |
 | Escáner web | Pestaña Scanner; `POST /api/scan`, `/api/scan/latest`, `/api/scan/history` | Ejecuta auditoría estática y persiste URL, score, hallazgos, páginas y `action_plan` en `audit_reports`. El formulario es independiente del onboarding, no fija el sitio en la organización y parte con una URL local de demostración. No es un pentest ni una confirmación jurídica. |
 | Tareas/seguimiento | Panel del workspace activo; tareas de `compliance_tasks` | El workspace consulta próximas tareas y permite actualizar estado. El plan del escáner/cuestionario permanece en `audit_reports.action_plan`; no se convierte automáticamente en esas tareas. Las solicitudes de ayuda se guardan como `implementation_requests`, no como tareas. |
@@ -48,8 +48,8 @@ El diagrama muestra componentes y persistencias; no implica que todos los usuari
 ## Brechas que cortan la continuidad
 
 1. **Inicio sin sitio asociado.** Registro, ficha y admisibilidad no capturan ni verifican la URL del sitio; el escáner vuelve a pedir una URL libre y su valor inicial es de demostración. No hay una única referencia al sitio vinculada a la organización.
-2. **Dashboard sin continuidad de navegación.** Las pestañas viven en el estado del frontend dentro de `/dashboard`; recargar vuelve a la pestaña inicial y no hay una ruta persistente para retomar una etapa concreta.
-3. **Descubrimiento parcialmente reanudable.** La sesión y respuestas se guardan, pero la UI no reconstruye todos los procesos generados y no expone un ciclo claro de abrir, editar y retomar. La encuesta legado conserva otro mecanismo, con guardado al envío.
+2. **Dashboard con navegación reanudable, onboarding todavía no unificado.** La pestaña se preserva por query param y admite back/forward; no se guarda un paso único de onboarding ni un estado de progreso común entre módulos.
+3. **Descubrimiento parcialmente reanudable.** La UI recupera procesos de la sesión actual y permite editar los no mapeados; faltan pausa/delegación y listado/selección de sesiones históricas. La encuesta legado conserva otro mecanismo, con guardado al envío.
 4. **Hallazgos y desconocidos no alimentan el backlog único.** `action_plan`, `unknown_fields`, `implementation_requests` y `compliance_tasks` son registros separados. El cliente no recibe automáticamente tareas asignables a partir de hallazgos o preguntas sin resolver.
 5. **Múltiples fuentes de verdad.** Descubrimiento, informes, RoPA, flujos y documentos tienen persistencias diferenciadas. Los borradores derivados deben seguir marcados como no confirmados; ciertos valores propuestos por el servicio legado no son hechos empresariales confirmados.
 6. **Salidas documentales heterogéneas.** El workspace versiona borradores HTML y flujo de revisión; el dossier legado simula PDF con texto plano, y los generadores antiguos guardan de otra forma. No hay un paquete final único con estado/versión/pedientes consistentes.
@@ -58,7 +58,7 @@ El diagrama muestra componentes y persistencias; no implica que todos los usuari
 
 ## Orden de trabajo recomendado (sin cerrar decisiones comerciales)
 
-1. **Conectar el acceso:** definir un estado de onboarding que sobreviva a recarga y enlazar organización, sesión, evaluación y etapa actual. No obliga a decidir todavía criterios comerciales.
+1. **Conectar el acceso:** conservar la pestaña del dashboard y recuperar procesos de la sesión vigente ya está implementado; falta un estado de etapa de onboarding que enlace organización, admisibilidad, sesión y progreso común. No obliga a decidir todavía criterios comerciales.
 2. **Diseñar el flujo de datos común:** usar hechos declarados, detectados, inferidos, confirmados y respaldados por evidencia; separar observaciones de escáner de respuestas confirmadas.
 3. **Hacer reanudable el descubrimiento:** recuperar respuestas y procesos existentes, permitir continuar/editarlos y registrar de forma visible qué falta.
 4. **Unificar acciones:** crear una transformación explícita y revisable desde brechas/desconocidos hacia tareas con origen, responsable sugerido y evidencia requerida, sin convertir hallazgos en hechos automáticamente.
@@ -68,3 +68,11 @@ El diagrama muestra componentes y persistencias; no implica que todos los usuari
 ## Decisiones comerciales todavía abiertas
 
 Este mapa no decide qué cuenta como pyme, cómo se cuentan trabajadores/contratistas o grupos, qué ejemplos definen servicios digitales, si se exige sitio propio o cualquier presencia web, cómo se define la complejidad baja/media ni qué oferta corresponde a empresas fuera del segmento. Esas decisiones se mantienen en `docs/admisibilidad-mvp-segmento-inicial.md`.
+
+
+## Actualización técnica — 30-11-2026
+
+El dashboard espera la recuperación de la sesión vigente antes de habilitar el selector de actividades y conserva la pestaña en la URL. La primera selección inicia o reutiliza una sesión en curso; un advisory lock por organización serializa solicitudes concurrentes, y el backend aplica contexto transaccional de organización a las rutas tenant-owned de sesiones/procesos. El borrador RoPA usa su propia transacción con el mismo contexto. Esto evita declarar resueltos el onboarding común, la selección de sesiones históricas, las tareas para desconocidos o la validación integral de RLS en producción.
+
+
+La revisión final también cerró una brecha de continuidad: tras crear una actividad, la UI conserva su identificador y pasa a actualizarla; durante el guardado no permite cambiar de actividad. Si el inicio reutiliza una sesión preexistente, vuelve a cargar su lista de procesos.

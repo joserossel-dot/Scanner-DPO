@@ -51,6 +51,7 @@
 - [ ] Validar los límites comerciales y los activadores de revisión especializada; definir los destinos de empresas fuera del segmento y de respuestas incompletas antes de implementar/versionar las reglas.
 - [ ] Incorporar y validar el requisito de sitio web y la salida final para empresas fuera del segmento. Provisionalmente, actividades distintas de servicios profesionales/digitales pasan a revisión manual; la presencia de sitio web todavía no se captura ni evalúa.
 - [x] Mapear el recorrido existente, sus pantallas, persistencias y quiebres entre módulos en `docs/recorrido-autoguiado-actual.md`; esto no representa una ruta única implementada.
+- [x] Conservar la pestaña del dashboard en la URL y recuperar la sesión vigente de descubrimiento con procesos guardados; los procesos aún no mapeados se pueden retomar/editar.
 - [ ] El producto conduce desde registro y admisibilidad hasta perfil, actividades, hallazgos, tareas y borradores en una ruta principal que permite guardar, pausar, retomar y delegar.
 - [ ] Las respuestas “No sé” se convierten en tareas; los hallazgos del escáner no se tratan como hechos confirmados.
 
@@ -63,3 +64,9 @@
 - [ ] El widget y los escaneos pasan escenarios reproducibles de aceptación, rechazo y revocación, con limitaciones visibles.
 - [ ] El soporte y ARCO+ permiten seguir cada caso, con responsable, hitos y cierre; los plazos comerciales se ajustan a la capacidad real.
 - [ ] Una beta con empresas del segmento elegido valida tiempo al primer resultado, comprensión del plan y calidad de los documentos.
+
+
+**Actualización técnica 30-11-2026:** el descubrimiento no crea sesiones vacías al montar la pantalla; inicia o reutiliza una sesión activa solo cuando se elige una actividad. La creación se serializa por organización; el panel restaura el avance/procesos, permite retomar procesos no mapeados y deja los borradores mapeados en lectura. Las rutas tenant-owned del router de descubrimiento establecen el contexto organizacional dentro de la transacción. `npm run build` y `npm test` pasaron (85 pruebas backend). La validación integral de RLS con rol de producción, la ruta única, pausa/delegación y tareas derivadas de “No sé” siguen pendientes; no hubo migraciones ni despliegues.
+
+
+**Cierre de revisión 30-11-2026:** tras el primer guardado correcto, el cuestionario conserva el ID de la actividad y la siguiente acción guarda cambios en vez de insertar otra actividad; el botón de cambiar actividad se deshabilita durante el guardado. La sesión reutilizada también vuelve a cargar los procesos persistidos. Una revisión independiente señaló el caso de duplicados; se añadió una prueba de contrato y la validación final pasó con 86 pruebas backend. No cambia el alcance pendiente de RLS integral, onboarding único, pausa/delegación o tareas para respuestas desconocidas.
