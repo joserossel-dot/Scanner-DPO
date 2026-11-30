@@ -54,6 +54,12 @@ test('eligibility review and activation require the current rules version', asyn
   assert.match(source, /latest_assessment\.decision IN \('STANDARD', 'STANDARD_WITH_ADDON'\)/);
 });
 
+test('historical eligibility reviews cannot confirm risk factors added by a newer rules version', async () => {
+  const source = await readFile(new URL('../../frontend/src/pages/dashboard/components/ServiceWorkspaceView.tsx', import.meta.url), 'utf8');
+  assert.match(source, /workspaceData\.eligibility\?\.rules_version === workspaceData\.currentEligibilityRulesVersion/);
+  assert.match(source, /setRiskAssessmentStatus\(hasCurrentEligibilityRules &&/);
+});
+
 test('discovery session recovery returns tenant-owned processes and only edits unmapped ones', async () => {
   const source = await readFile(routePath('discovery'), 'utf8');
   assert.match(source, /import \{ withOrganizationTransaction \}/);

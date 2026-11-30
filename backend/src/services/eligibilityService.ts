@@ -1,4 +1,4 @@
-export const ELIGIBILITY_RULES_VERSION = 'SME_SCOPE_V3';
+export const ELIGIBILITY_RULES_VERSION = 'SME_SCOPE_V4';
 
 const COMPLEX_INDUSTRIES = new Set([
   'HEALTHCARE',
@@ -16,6 +16,8 @@ const INITIAL_TARGET_INDUSTRIES = new Set(['PROFESSIONAL_SERVICES', 'DIGITAL_SER
 
 export const COMPLEX_RISK_FACTORS = [
   'biometrics',
+  'highVolumePersonalData',
+  'sensitivePersonalData',
   'largeScaleSensitiveData',
   'systematicMinorsData',
   'intensiveProfiling',
@@ -23,6 +25,18 @@ export const COMPLEX_RISK_FACTORS = [
   'systematicLargeScaleMonitoring',
   'activeRegulatoryProceeding'
 ] as const;
+
+const RISK_FACTOR_LABELS: Record<(typeof COMPLEX_RISK_FACTORS)[number], string> = {
+  biometrics: 'uso de biometría',
+  highVolumePersonalData: 'volumen elevado de datos personales',
+  sensitivePersonalData: 'tratamiento de datos sensibles',
+  largeScaleSensitiveData: 'tratamiento a gran escala de datos sensibles',
+  systematicMinorsData: 'tratamiento sistemático de datos de menores',
+  intensiveProfiling: 'perfilamiento intensivo',
+  highImpactAutomatedDecisions: 'decisiones automatizadas de alto impacto',
+  systematicLargeScaleMonitoring: 'monitoreo sistemático a gran escala',
+  activeRegulatoryProceeding: 'procedimiento regulatorio activo'
+};
 
 export type RiskAssessmentStatus = 'CONFIRMED' | 'UNKNOWN';
 
@@ -72,7 +86,8 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityResult 
     throw new Error('riskAssessmentStatus must be CONFIRMED or UNKNOWN');
   }
 
-  if (input.employeeCount > 100) reasons.push('La empresa supera el alcance base de 100 trabajadores y requiere estimar actividades adicionales.');
+  if (input.employeeCount > 100) reasons.push('La empresa supera el alcance base provisional de 100 trabajadores; podría requerir asesoría y actividades adicionales.');
+  if (input.employeeCount > 250) reasons.push('La cantidad de trabajadores supera el umbral provisional de 250; se debe revisar el alcance y la asesoría necesaria.');
   if (!input.operatesInChile) reasons.push('La operación principal no está radicada en Chile y requiere evaluación jurisdiccional separada.');
 
   const complexIndustries = normalizedIndustries.filter(value => COMPLEX_INDUSTRIES.has(value));
@@ -86,7 +101,7 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityResult 
 
   const activeFactors = COMPLEX_RISK_FACTORS.filter(factor => input.riskFactors[factor] === true);
   if (activeFactors.length) {
-    reasons.push(`Factores de alto riesgo declarados: ${activeFactors.join(', ')}.`);
+    reasons.push(`Señales que pueden requerir asesoría adicional: ${activeFactors.map(factor => RISK_FACTOR_LABELS[factor]).join(', ')}.`);
   }
   if (input.riskAssessmentStatus === 'UNKNOWN') {
     reasons.push('No fue posible confirmar todos los factores de complejidad; requiere revisión profesional.');

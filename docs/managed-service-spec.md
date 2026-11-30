@@ -48,10 +48,13 @@ El onboarding debe producir una de estas decisiones:
 - `STANDARD`: admisible para el paquete estándar;
 - `STANDARD_WITH_ADDON`: admisible con un complemento cotizado;
 - `SPECIAL_ASSESSMENT`: requiere evaluación especializada;
-- `NOT_ELIGIBLE`: no admisible bajo la oferta paquetizada.
+- `NOT_ELIGIBLE`: solo una decisión comercial explícita, revisada por una persona, de que no se puede ofrecer el servicio solicitado.
 
-La decisión debe conservar preguntas, respuestas, fecha, evaluador, razones y
-versión de las reglas utilizadas.
+Volumen elevado de datos, tratamiento de datos sensibles y un número alto de
+trabajadores pueden activar `SPECIAL_ASSESSMENT` y una recomendación de asesoría
+adicional, pero nunca un rechazo automático. La empresa permanece en el flujo de
+evaluación. La decisión debe conservar preguntas, respuestas, fecha, evaluador,
+razones y versión de las reglas utilizadas.
 
 ### 2.3 Derivación obligatoria
 

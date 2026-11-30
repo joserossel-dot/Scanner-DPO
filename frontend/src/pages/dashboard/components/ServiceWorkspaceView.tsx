@@ -19,6 +19,8 @@ interface Workspace {
 
 const riskOptions = [
   ['biometrics', 'Utiliza biometría para identificar o controlar acceso'],
+  ['highVolumePersonalData', 'Trata datos personales en volúmenes elevados'],
+  ['sensitivePersonalData', 'Trata datos personales sensibles o de categorías especiales'],
   ['largeScaleSensitiveData', 'Trata datos sensibles a gran escala'],
   ['systematicMinorsData', 'Trata sistemáticamente datos de menores'],
   ['intensiveProfiling', 'Realiza perfilamiento intensivo'],
@@ -68,7 +70,8 @@ export default function ServiceWorkspaceView() {
       setOperatesInChile(typeof workspaceData.eligibility?.operates_in_chile === 'boolean' ? workspaceData.eligibility.operates_in_chile : null);
       setRiskFactors({ ...emptyRiskFactors(), ...(workspaceData.eligibility?.risk_factors || {}) });
       const savedRiskAssessmentStatus = workspaceData.eligibility?.answers?.risk_assessment_status;
-      setRiskAssessmentStatus(savedRiskAssessmentStatus === 'CONFIRMED' || savedRiskAssessmentStatus === 'UNKNOWN' ? savedRiskAssessmentStatus : '');
+      const hasCurrentEligibilityRules = workspaceData.eligibility?.rules_version === workspaceData.currentEligibilityRulesVersion;
+      setRiskAssessmentStatus(hasCurrentEligibilityRules && (savedRiskAssessmentStatus === 'CONFIRMED' || savedRiskAssessmentStatus === 'UNKNOWN') ? savedRiskAssessmentStatus : '');
       setContactName(workspaceData.contacts?.[0]?.full_name || '');
       setContactEmail(workspaceData.contacts?.[0]?.email || '');
       setDocuments(documentsResponse.ok ? await documentsResponse.json() : []);
@@ -258,7 +261,7 @@ export default function ServiceWorkspaceView() {
   const eligibilityLabels: Record<string, string> = {
     STANDARD: 'Paquete estándar',
     STANDARD_WITH_ADDON: 'Paquete estándar con actividades adicionales',
-    SPECIAL_ASSESSMENT: 'Revisión de alcance especializada'
+    SPECIAL_ASSESSMENT: 'Revisión de alcance y posible asesoría adicional'
   };
   const engagement = workspace?.engagement;
   const hasCurrentEligibilityRules = Boolean(eligibility?.rules_version && eligibility.rules_version === workspace?.currentEligibilityRulesVersion);
@@ -323,8 +326,8 @@ export default function ServiceWorkspaceView() {
 
         {!active && (
           <section className="card col-12">
-            <h3>1. Evaluación de admisibilidad</h3>
-            <p style={{ color: 'var(--text-secondary)' }}>El resultado es un triage preliminar de alcance, no confirma cumplimiento ni pertenencia al segmento inicial, y requiere revisión profesional antes de activar el servicio.</p>
+            <h3>1. Evaluación de alcance</h3>
+            <p style={{ color: 'var(--text-secondary)' }}>El resultado es un triage preliminar de alcance, no confirma cumplimiento ni pertenencia al segmento inicial, y requiere revisión profesional antes de activar el servicio. Ninguna respuesta excluye automáticamente a la empresa: un volumen elevado de datos, datos sensibles o muchos trabajadores podrían requerir asesoría adicional.</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
               <label>Número de trabajadores
                 <input className="form-input" type="number" min={0} step={1} required value={employeeCount} onChange={event => setEmployeeCount(event.target.value)} />
@@ -345,7 +348,7 @@ export default function ServiceWorkspaceView() {
                 </select>
               </label>
             </div>
-            <p style={{ color: 'var(--text-secondary)', marginTop: 16 }}>Marca cada factor que aplique. Las casillas sin marcar solo se consideran respuestas negativas si confirmas que revisaste la lista completa. Si no estás seguro, el resultado irá a revisión profesional.</p>
+            <p style={{ color: 'var(--text-secondary)', marginTop: 16 }}>Marca cada factor que aplique. Las casillas sin marcar solo se consideran respuestas negativas si confirmas que revisaste la lista completa. Si no estás seguro, el resultado irá a revisión profesional. Estos factores orientan el alcance y una posible asesoría complementaria; no son un rechazo automático.</p>
             <div style={{ display: 'grid', gap: 8, marginTop: 16 }}>
               {riskOptions.map(([key, label]) => <label key={key} style={{ display: 'flex', gap: 8 }}>
                 <input type="checkbox" checked={riskFactors[key] === true} onChange={event => setRiskFactors(current => ({ ...current, [key]: event.target.checked }))} /> {label}
@@ -358,7 +361,7 @@ export default function ServiceWorkspaceView() {
                 <option value="UNKNOWN">No estoy seguro/a de uno o más factores; necesito revisión</option>
               </select>
             </label>
-            <button className="btn-save" disabled={saving || employeeCount.trim() === '' || !industry || operatesInChile === null || !riskAssessmentStatus} onClick={submitEligibility} style={{ marginTop: 18 }}>Evaluar admisibilidad</button>
+            <button className="btn-save" disabled={saving || employeeCount.trim() === '' || !industry || operatesInChile === null || !riskAssessmentStatus} onClick={submitEligibility} style={{ marginTop: 18 }}>Evaluar alcance</button>
 
             {eligibility && <div style={{ marginTop: 20, padding: 16, border: '1px solid var(--border-color)', borderRadius: 8 }}>
               {!hasCurrentEligibilityRules && <div role="alert" style={{ padding: 12, marginBottom: 12, border: '1px solid var(--warning-color, #b45309)', borderRadius: 6 }}>
@@ -366,7 +369,7 @@ export default function ServiceWorkspaceView() {
               </div>}
               <h4 style={{ marginTop: 0 }}>Alcance estimado: {eligibilityLabels[eligibility.decision] || eligibility.decision}</h4>
               <p>Versión de reglas: <strong>{eligibility.rules_version || 'no registrada'}</strong></p>
-              <p style={{ color: 'var(--text-secondary)' }}>Este indicador no rechaza a la organización ni determina su cumplimiento. Señala si el alcance base parece suficiente o si se necesita revisión humana.</p>
+              <p style={{ color: 'var(--text-secondary)' }}>Este indicador no rechaza a la organización ni determina su cumplimiento. Si aparecen señales de volumen alto, datos sensibles o muchos trabajadores, se revisará el alcance y si conviene añadir asesoría especializada.</p>
               <ul>{(eligibility.reasons || []).map((reason: string) => <li key={reason}>{reason}</li>)}</ul>
               <p>Revisión profesional: <strong>{eligibility.professional_status}</strong></p>
               {eligibility.professional_status === 'PENDING' && canReviewEligibility && <div style={{ display: 'flex', gap: 10 }}>

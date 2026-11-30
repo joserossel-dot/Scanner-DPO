@@ -46,10 +46,11 @@
 
 ### Recorrido autoguiado único
 - [x] Segmento inicial confirmado por el usuario: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
-- [x] Documentar una propuesta provisional de rutas de admisibilidad, derivación especializada, información incompleta y brechas de `SME_SCOPE_V2` en `docs/admisibilidad-mvp-segmento-inicial.md`; la matriz comercial no se presenta como determinación jurídica ni se ha implementado como filtro.
-- [x] Endurecer la captura como `SME_SCOPE_V3`: el endpoint rechaza campos básicos omitidos/mal formados y códigos de actividad desconocidos; exige revisión explícita de factores; “No sé” y las actividades fuera del segmento derivan a revisión profesional/manual. Evaluaciones históricas conservan su versión y no pueden aprobarse/activarse sin reevaluación vigente.
-- [ ] Validar los límites comerciales y los activadores de revisión especializada; definir los destinos de empresas fuera del segmento y de respuestas incompletas antes de implementar/versionar las reglas.
-- [ ] Incorporar y validar el requisito de sitio web y la salida final para empresas fuera del segmento. Provisionalmente, actividades distintas de servicios profesionales/digitales pasan a revisión manual; la presencia de sitio web todavía no se captura ni evalúa.
+- [x] Documentar las rutas de admisibilidad, derivación especializada, información incompleta y brechas previas en `docs/admisibilidad-mvp-segmento-inicial.md`; la matriz comercial no se presenta como determinación jurídica.
+- [x] Capturar como `SME_SCOPE_V4` respuestas explícitas de riesgo, volumen elevado de datos y datos sensibles; las señales afirmativas o inciertas pueden requerir revisión profesional y asesoría adicional, y las evaluaciones históricas deben reevaluarse bajo reglas vigentes.
+- [x] Decisión del usuario: no excluir automáticamente empresas por volumen de datos, sensibilidad o cantidad de trabajadores; conservarlas en el proceso de evaluación y señalar que podrían necesitar asesoría complementaria.
+- [ ] Validar la definición de pyme, conteo de trabajadores, umbrales actuales (>100/>250, provisionales), actividades admitidas, requisito de sitio web y formato/precio de asesoría adicional.
+- [ ] Incorporar y validar el requisito de sitio web; por ahora no se captura ni evalúa. Actividades fuera del perfil reciben revisión humana y no rechazo automático.
 - [x] Mapear el recorrido existente, sus pantallas, persistencias y quiebres entre módulos en `docs/recorrido-autoguiado-actual.md`; esto no representa una ruta única implementada.
 - [x] Conservar la pestaña del dashboard en la URL y recuperar la sesión vigente de descubrimiento con procesos guardados; los procesos aún no mapeados se pueden retomar/editar.
 - [ ] El producto conduce desde registro y admisibilidad hasta perfil, actividades, hallazgos, tareas y borradores en una ruta principal que permite guardar, pausar, retomar y delegar.

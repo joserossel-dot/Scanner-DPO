@@ -1,10 +1,10 @@
 # Recorrido autoguiado actual de Scanner DPO
 
-**Revisión estática:** 27-11-2026. Este mapa describe el comportamiento que se observa en el código; no sustituye pruebas de extremo a extremo, validación con clientes ni definición comercial. El segmento confirmado es pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media. La presencia del sitio todavía no se captura ni se evalúa.
+**Revisión estática:** 30-11-2026. Este mapa describe el comportamiento que se observa en el código; no sustituye pruebas de extremo a extremo, validación con clientes ni definición comercial. El segmento confirmado es pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media. La presencia del sitio todavía no se captura ni se evalúa.
 
 ## Resumen ejecutivo
 
-Scanner DPO ya cuenta con piezas útiles —registro, admisibilidad con revisión profesional, descubrimiento adaptativo, escáner estático, inventario RoPA, tareas, documentos revisables y gestión ARCO+— pero no las presenta como una ruta continua. Hay dos carriles que se cruzan parcialmente: el workspace del servicio gestionado y el diagnóstico/escáner tradicional. Las respuestas, hallazgos, planes, tareas y documentos se guardan en modelos diferentes; por eso un hallazgo o una respuesta desconocida no pasa automáticamente al backlog operativo ni a los documentos.
+Scanner DPO ya cuenta con piezas útiles —registro, admisibilidad con revisión profesional, descubrimiento adaptativo, escáner estático, inventario RoPA, tareas, documentos revisables y gestión ARCO+— pero no las presenta como una ruta continua. La admisibilidad `SME_SCOPE_V4` pregunta por volumen elevado de datos y datos sensibles para orientar posible asesoría adicional, sin exclusión automática. Hay dos carriles que se cruzan parcialmente: el workspace del servicio gestionado y el diagnóstico/escáner tradicional. Las respuestas, hallazgos, planes, tareas y documentos se guardan en modelos diferentes; por eso un hallazgo o una respuesta desconocida no pasa automáticamente al backlog operativo ni a los documentos.
 
 ## Mapa de pantallas y datos
 
@@ -12,7 +12,7 @@ Scanner DPO ya cuenta con piezas útiles —registro, admisibilidad con revisió
 flowchart TD
   A[Registro / login] --> B[Organización por defecto]
   B --> C[Dashboard: pestaña Servicio]
-  C --> D[Admisibilidad SME_SCOPE_V3]
+  C --> D[Admisibilidad SME_SCOPE_V4]
   D --> E[Revisión profesional]
   E --> F[Activar engagement]
   F --> G[Tareas y calendario del servicio]

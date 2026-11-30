@@ -51,9 +51,10 @@
 
 - [x] Segmento inicial: pymes chilenas de servicios profesionales o digitales, con sitio web y tratamientos de complejidad baja/media.
 - [x] Documentar la propuesta provisional de admisibilidad, derivación, información incompleta y brechas del motor en `docs/admisibilidad-mvp-segmento-inicial.md`, distinguiendo filtros provisionales de alcance de cualquier diagnóstico jurídico.
-- [x] `SME_SCOPE_V3` exige número de trabajadores, operación en Chile, actividad y respuestas explícitas de riesgo; rechaza campos ausentes, y “No sé” sobre los factores de riesgo deriva a revisión profesional. Los registros anteriores conservan la versión de reglas con que fueron evaluados.
+- [x] `SME_SCOPE_V4` exige respuestas explícitas y agrega señales declaradas de volumen elevado de datos y datos sensibles; “Sí” o incertidumbre puede derivar a revisión de alcance/asesoría adicional. Los registros anteriores conservan su versión de reglas y deben reevaluarse bajo V4 para aprobar/activar.
 - [x] Actividades distintas de servicios profesionales/digitales, códigos desconocidos y evaluaciones históricas no pueden aprobarse/activarse sin nueva evaluación vigente; los casos fuera del segmento se enrutan provisionalmente a revisión humana, no a rechazo.
-- [ ] Validar umbrales comerciales, actividades incluidas, activadores de revisión profesional y rutas para empresas fuera del segmento o con respuestas incompletas.
+- [x] Decisión del usuario: no excluir automáticamente empresas por tamaño, volumen de datos o tratamiento sensible; señalar que pueden requerir asesoría adicional y revisión de alcance.
+- [ ] Validar definición de pyme, conteo de trabajadores, umbrales actuales (>100/>250, aún provisionales), actividades incluidas, requisito de sitio web y oferta/formato para asesoría adicional.
 - [ ] Incorporar y validar la captura del sitio web, su relación con el segmento inicial y una salida de onboarding diferenciada; el sitio web aún no se captura ni evalúa.
 - [ ] Versionar los criterios comerciales y los activadores que se validen; no permitir que datos incompletos sobre sitio, segmento o factores de riesgo produzcan una admisibilidad estándar.
 - [x] Mapear el recorrido actualmente implementado, sus persistencias y quiebres de continuidad desde registro hasta documentos en `docs/recorrido-autoguiado-actual.md`; el mapa no implica que ya exista una ruta única.

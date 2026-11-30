@@ -15,7 +15,7 @@ test('accepts a standard SME profile only with explicit screening answers', () =
   const result = evaluateEligibility(standardInput);
   assert.equal(result.decision, 'STANDARD');
   assert.equal(result.rulesVersion, ELIGIBILITY_RULES_VERSION);
-  assert.equal(result.rulesVersion, 'SME_SCOPE_V3');
+  assert.equal(result.rulesVersion, 'SME_SCOPE_V4');
 });
 
 test('routes excluded industries and declared complex processing to special assessment', () => {
@@ -44,6 +44,14 @@ test('routes profiles outside the base package to separately scoped assessment',
   assert.equal(evaluateEligibility({ ...standardInput, employeeCount: 150 }).decision, 'STANDARD_WITH_ADDON');
   assert.equal(evaluateEligibility({ ...standardInput, employeeCount: 251 }).decision, 'SPECIAL_ASSESSMENT');
   assert.equal(evaluateEligibility({ ...standardInput, operatesInChile: false }).decision, 'SPECIAL_ASSESSMENT');
+});
+
+test('routes high data volume and sensitive data to additional-advice review, not automatic exclusion', () => {
+  for (const factor of ['highVolumePersonalData', 'sensitivePersonalData'] as const) {
+    const result = evaluateEligibility({ ...standardInput, riskFactors: { ...noRiskFactors, [factor]: true } });
+    assert.equal(result.decision, 'SPECIAL_ASSESSMENT');
+    assert.ok(result.reasons.some(reason => reason.includes('asesoría adicional')));
+  }
 });
 
 test('rejects missing, malformed, or implicit eligibility answers', () => {
