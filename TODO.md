@@ -70,3 +70,6 @@
 
 
 **Cierre de revisión 30-11-2026:** tras el primer guardado correcto, el cuestionario conserva el ID de la actividad y la siguiente acción guarda cambios en vez de insertar otra actividad; el botón de cambiar actividad se deshabilita durante el guardado. La sesión reutilizada también vuelve a cargar los procesos persistidos. Una revisión independiente señaló el caso de duplicados; se añadió una prueba de contrato y la validación final pasó con 86 pruebas backend. No cambia el alcance pendiente de RLS integral, onboarding único, pausa/delegación o tareas para respuestas desconocidas.
+
+
+**Validación RLS acotada 30-11-2026:** el script temporal ahora comprueba aislamiento de lectura/escritura en tablas de discovery con dos tenants y rol no propietario, además de que `app.organization_id` no sobreviva al commit/rollback de una transacción; pasó en PostgreSQL local desechable. La identidad/rol de base de datos del runtime desplegado y las pruebas de aislamiento de todas las rutas siguen pendientes; un test temporal no prueba la configuración de producción.

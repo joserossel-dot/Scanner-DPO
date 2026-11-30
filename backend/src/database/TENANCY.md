@@ -16,6 +16,16 @@ routes currently filter by `user_id` and do not set PostgreSQL tenant context.
 Enabling RLS before those routes are migrated would make their tenant queries
 return no rows.
 
+Migration `013_adaptive_discovery.sql` is a scoped exception: it enables RLS when
+creating `discovery_sessions` and `discovered_processes`. Their tenant-owned
+routes must set `app.organization_id` inside a transaction; `map-draft` does so
+in its explicit transaction. `scripts/test-tenant-migration.sh` tests row
+visibility, cross-tenant writes, and transaction-local context for these tables
+under a non-owner `scanner_app` role on a disposable local cluster. This does
+not establish that a deployed runtime uses a non-owner role; an owner role can
+bypass RLS, so the production database role/configuration remains a separate
+release gate.
+
 After every tenant route uses a transaction and executes this statement first:
 
 ```sql

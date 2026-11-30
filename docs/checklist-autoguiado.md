@@ -166,3 +166,6 @@
 
 
 **Cierre de revisión 30-11-2026:** una revisión independiente detectó que repetir Guardar en un proceso nuevo podía crear registros/borradores duplicados. Tras corregirlo, la primera respuesta exitosa promueve la selección a edición usando el ID persistido, se bloquea el cambio de actividad durante el guardado y se rehidratan procesos incluso al reutilizar una sesión existente. Se añadió una regresión de contrato; `npm run build` y `npm test` pasan (86 pruebas backend). La advertencia del bundle >500 kB permanece; no se ejecutaron migraciones ni despliegues.
+
+
+**Validación acotada de RLS — 30-11-2026:** se amplió `scripts/test-tenant-migration.sh` para cubrir `discovery_sessions` y `discovered_processes` con dos organizaciones y el rol no propietario `scanner_app`: solo ve su tenant, no puede actualizar filas ajenas ni insertar con el contexto de otro tenant, y el contexto local no se filtra a la siguiente transacción. `bash -n` y el script completo pasaron en un clúster temporal desechable; no se usó `DATABASE_URL` ni se modificó ninguna base existente. Esto no valida que producción se conecte con un rol no propietario: la revisión de migración aún señala esa puerta como abierta.

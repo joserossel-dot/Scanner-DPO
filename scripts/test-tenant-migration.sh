@@ -7,6 +7,7 @@ migration="$repo_dir/backend/src/database/migrations/005_organizations_and_tenan
 activation="$repo_dir/backend/src/database/migrations/006_tenant_rls_activation.sql"
 cluster_dir="$(mktemp -d "${TMPDIR:-/tmp}/scanner-dpo-pg.XXXXXX")"
 port="${SCANNER_DPO_TEST_PG_PORT:-55432}"
+db_superuser="$(id -un)"
 
 # Debian and Ubuntu install versioned PostgreSQL binaries outside the default
 # PATH used by GitHub Actions. pg_config provides the active installation path.
@@ -29,21 +30,22 @@ cleanup() {
 }
 trap cleanup EXIT
 
-initdb -D "$cluster_dir" --auth=trust --no-locale --encoding=UTF8 >/dev/null
+initdb -D "$cluster_dir" -U "$db_superuser" --auth=trust --no-locale --encoding=UTF8 >/dev/null
 if ! pg_ctl -D "$cluster_dir" -l "$cluster_dir/postgres.log" \
   -o "-h 127.0.0.1 -p $port -k $cluster_dir" -w start >/dev/null; then
   cat "$cluster_dir/postgres.log" >&2
   exit 1
 fi
-createdb -h 127.0.0.1 -p "$port" scanner_dpo_migration_test
-psql_cmd=(psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p "$port" -d scanner_dpo_migration_test)
+createdb -U "$db_superuser" -h 127.0.0.1 -p "$port" scanner_dpo_migration_test
+psql_cmd=(psql -X -v ON_ERROR_STOP=1 -U "$db_superuser" -h 127.0.0.1 -p "$port" -d scanner_dpo_migration_test)
 
 # Exercise the application's complete initialization path against a genuinely
 # empty database before testing a populated legacy contract separately.
-createdb -h 127.0.0.1 -p "$port" scanner_dpo_empty_test
+createdb -U "$db_superuser" -h 127.0.0.1 -p "$port" scanner_dpo_empty_test
+empty_psql_cmd=(psql -X -v ON_ERROR_STOP=1 -U "$db_superuser" -h 127.0.0.1 -p "$port" -d scanner_dpo_empty_test)
 (
   cd "$repo_dir/backend"
-  DATABASE_URL="postgresql://127.0.0.1:$port/scanner_dpo_empty_test" \
+  DATABASE_URL="postgresql://$db_superuser@127.0.0.1:$port/scanner_dpo_empty_test" \
   DATABASE_SSL_MODE=disable NODE_ENV=test \
     npx --no-install tsx -e \
       "import('./src/database/db.ts').then(async ({ initDb }) => { await initDb(); process.exit(0); }).catch((error) => { console.error(error); process.exit(1); })"
@@ -53,20 +55,20 @@ createdb -h 127.0.0.1 -p "$port" scanner_dpo_empty_test
 # duplicate migrations.
 (
   cd "$repo_dir/backend"
-  DATABASE_URL="postgresql://127.0.0.1:$port/scanner_dpo_empty_test" \
+  DATABASE_URL="postgresql://$db_superuser@127.0.0.1:$port/scanner_dpo_empty_test" \
   DATABASE_SSL_MODE=disable NODE_ENV=test \
     npx --no-install tsx -e \
       "import('./src/database/db.ts').then(async ({ initDb }) => { await initDb(); process.exit(0); }).catch((error) => { console.error(error); process.exit(1); })"
 )
 
 migration_count="$(find "$repo_dir/backend/src/database/migrations" -maxdepth 1 -type f -name '[0-9][0-9][0-9]_*.sql' | wc -l | tr -d ' ')"
-psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p "$port" -d scanner_dpo_empty_test <<'SQL'
+psql -X -v ON_ERROR_STOP=1 -U "$db_superuser" -h 127.0.0.1 -p "$port" -d scanner_dpo_empty_test <<'SQL'
 DO $$ BEGIN
  IF to_regclass('public.organizations') IS NULL THEN RAISE EXCEPTION 'empty initialization did not apply migration 005'; END IF;
  IF (SELECT count(*) FROM schema_migrations WHERE version = '005_organizations_and_tenant_isolation.sql') <> 1 THEN RAISE EXCEPTION 'migration runner did not record migration 005'; END IF;
 END $$;
 SQL
-actual_migration_count="$(psql -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p "$port" -d scanner_dpo_empty_test -c 'SELECT count(*) FROM schema_migrations')"
+actual_migration_count="$(psql -X -A -t -v ON_ERROR_STOP=1 -U "$db_superuser" -h 127.0.0.1 -p "$port" -d scanner_dpo_empty_test -c 'SELECT count(*) FROM schema_migrations')"
 if [[ "$actual_migration_count" != "$migration_count" ]]; then
   echo "ERROR: schema_migrations has $actual_migration_count records, expected $migration_count SQL files" >&2
   exit 1
@@ -150,4 +152,68 @@ END $$;
 ROLLBACK;
 SQL
 
-echo "PASS: empty initialization, legacy backfill, runner/direct idempotence, ambiguous ownership and RLS isolation"
+"${empty_psql_cmd[@]}" <<'SQL'
+GRANT USAGE ON SCHEMA public TO scanner_app;
+GRANT SELECT ON discovery_schema_versions TO scanner_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON discovery_sessions, discovered_processes TO scanner_app;
+INSERT INTO organizations (id, name, slug) VALUES
+  ('11110000-0000-4000-8000-000000000001', 'Tenant One', 'tenant-one-test'),
+  ('11110000-0000-4000-8000-000000000002', 'Tenant Two', 'tenant-two-test');
+DO $$
+DECLARE schema_id UUID;
+BEGIN
+  SELECT id INTO schema_id FROM discovery_schema_versions
+    WHERE schema_code = 'SME_DATA_DISCOVERY' AND locale = 'es-CL' AND status = 'ACTIVE';
+  IF schema_id IS NULL THEN RAISE EXCEPTION 'active discovery schema was not seeded'; END IF;
+  INSERT INTO discovery_sessions (id, organization_id, schema_version_id) VALUES
+    ('22220000-0000-4000-8000-000000000001', '11110000-0000-4000-8000-000000000001', schema_id),
+    ('22220000-0000-4000-8000-000000000002', '11110000-0000-4000-8000-000000000002', schema_id);
+  INSERT INTO discovered_processes
+    (id, organization_id, session_id, process_template_code, display_name, answers, unknown_fields, completeness_percent, review_status)
+  VALUES
+    ('33330000-0000-4000-8000-000000000001', '11110000-0000-4000-8000-000000000001', '22220000-0000-4000-8000-000000000001', 'OTHER', 'Tenant One process', '{}'::jsonb, '[]'::jsonb, 0, 'NEEDS_INFORMATION'),
+    ('33330000-0000-4000-8000-000000000002', '11110000-0000-4000-8000-000000000002', '22220000-0000-4000-8000-000000000002', 'OTHER', 'Tenant Two process', '{}'::jsonb, '[]'::jsonb, 0, 'NEEDS_INFORMATION');
+END $$;
+BEGIN;
+SELECT set_config('app.organization_id', '11110000-0000-4000-8000-000000000001', TRUE);
+SET LOCAL ROLE scanner_app;
+DO $$
+DECLARE affected INTEGER;
+BEGIN
+  IF (SELECT count(*) FROM discovery_sessions) <> 1 THEN RAISE EXCEPTION 'discovery session RLS visibility failed'; END IF;
+  IF (SELECT count(*) FROM discovered_processes) <> 1 THEN RAISE EXCEPTION 'discovery process RLS visibility failed'; END IF;
+  IF EXISTS (SELECT 1 FROM discovered_processes WHERE id = '33330000-0000-4000-8000-000000000002') THEN
+    RAISE EXCEPTION 'cross-tenant discovery process visible';
+  END IF;
+  UPDATE discovered_processes SET display_name = 'Unauthorized change'
+    WHERE id = '33330000-0000-4000-8000-000000000002';
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  IF affected <> 0 THEN RAISE EXCEPTION 'cross-tenant discovery update succeeded'; END IF;
+  BEGIN
+    INSERT INTO discovery_sessions (organization_id, schema_version_id)
+      SELECT '11110000-0000-4000-8000-000000000002', id FROM discovery_schema_versions
+      WHERE schema_code = 'SME_DATA_DISCOVERY' AND locale = 'es-CL' AND status = 'ACTIVE';
+    RAISE EXCEPTION 'cross-tenant discovery insert unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+ROLLBACK;
+BEGIN;
+SET LOCAL ROLE scanner_app;
+DO $$ BEGIN
+  IF (SELECT count(*) FROM discovery_sessions) <> 0 THEN RAISE EXCEPTION 'organization context leaked between transactions'; END IF;
+END $$;
+ROLLBACK;
+BEGIN;
+SELECT set_config('app.organization_id', '11110000-0000-4000-8000-000000000001', TRUE);
+SET LOCAL ROLE scanner_app;
+COMMIT;
+BEGIN;
+SET LOCAL ROLE scanner_app;
+DO $$ BEGIN
+  IF (SELECT count(*) FROM discovery_sessions) <> 0 THEN RAISE EXCEPTION 'organization context leaked after commit'; END IF;
+END $$;
+ROLLBACK;
+SQL
+
+echo "PASS: empty initialization, legacy backfill, runner/direct idempotence, ambiguous ownership, and legacy/discovery RLS isolation"
