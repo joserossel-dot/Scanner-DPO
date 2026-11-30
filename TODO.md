@@ -49,6 +49,8 @@
 - [x] Documentar las rutas de admisibilidad, derivación especializada, información incompleta y brechas previas en `docs/admisibilidad-mvp-segmento-inicial.md`; la matriz comercial no se presenta como determinación jurídica.
 - [x] Capturar como `SME_SCOPE_V4` respuestas explícitas de riesgo, volumen elevado de datos y datos sensibles; las señales afirmativas o inciertas pueden requerir revisión profesional y asesoría adicional, y las evaluaciones históricas deben reevaluarse bajo reglas vigentes.
 - [x] Decisión del usuario: no excluir automáticamente empresas por volumen de datos, sensibilidad o cantidad de trabajadores; conservarlas en el proceso de evaluación y señalar que podrían necesitar asesoría complementaria.
+- [x] Implementar continuidad para `SPECIAL_ASSESSMENT`: botón de asesoría personalizada, API tenant-scoped/idempotente, revisión `ESCALATED` y engagement `ONBOARDING`/`SPECIAL`; la ruta no activa el paquete estándar ni sus tareas, calendario, indicador de preparación o documentos.
+- [ ] Definir y automatizar cuando exista capacidad: cotización/precio, asignación de asesor, contacto, notificaciones, agenda y SLA. Por ahora son gestiones manuales y no se promete plazo.
 - [ ] Validar la definición de pyme, conteo de trabajadores, umbrales actuales (>100/>250, provisionales), actividades admitidas, requisito de sitio web y formato/precio de asesoría adicional.
 - [ ] Incorporar y validar el requisito de sitio web; por ahora no se captura ni evalúa. Actividades fuera del perfil reciben revisión humana y no rechazo automático.
 - [x] Mapear el recorrido existente, sus pantallas, persistencias y quiebres entre módulos en `docs/recorrido-autoguiado-actual.md`; esto no representa una ruta única implementada.

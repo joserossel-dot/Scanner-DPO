@@ -76,6 +76,12 @@ Se requiere evaluación separada cuando exista uno o más de estos factores:
 La derivación no debe diagnosticarse únicamente por el escaneo web. Debe
 considerar las respuestas empresariales y la revisión profesional.
 
+### 2.4 Continuidad mediante asesoría personalizada
+
+Una empresa con `SPECIAL_ASSESSMENT` puede solicitar continuar mediante asesoría personalizada; el resultado no es un rechazo ni obliga a abandonar el proceso. La solicitud exige una evaluación vigente, se registra en el historial de revisiones como `ESCALATED` y cambia el expediente asociado a `service_tier='SPECIAL'` y `ONBOARDING`.
+
+Esta transición no activa el paquete estándar: no inicia su calendario anual ni crea/aplica automáticamente sus tareas o documentos. El alcance, precio, asesor responsable, primer contacto y agenda deben acordarse manualmente antes de determinar qué actividades o entregables corresponden. La asignación del asesor, notificaciones, cotización y programación todavía no están automatizadas; la interfaz debe presentar la solicitud como registrada y no prometer un plazo de respuesta.
+
 ## 3. Alcance del paquete
 
 ### 3.1 Implementación inicial
@@ -367,17 +373,18 @@ relevante debe conservar actor, organización, fecha, operación y resultado.
 ```text
 LEAD
   -> ELIGIBILITY_REVIEW
-  -> ACCEPTED | SPECIAL_ASSESSMENT | REJECTED
-  -> ONBOARDING
-  -> DISCOVERY
-  -> VALIDATION
-  -> REMEDIATION_PLAN
-  -> DOCUMENT_REVIEW
-  -> CLIENT_APPROVAL
-  -> INITIAL_DELIVERY
-  -> MANAGED_SERVICE_ACTIVE
-  -> ANNUAL_REVIEW
-  -> RENEWED | CLOSED
+  -> ACCEPTED -> ONBOARDING [STANDARD | STANDARD_WITH_ADDON]
+  -> SPECIAL_ASSESSMENT -> ONBOARDING [SPECIAL: asesoría personalizada, alcance manual]
+  -> REJECTED [solo decisión comercial explícita, revisada por una persona]
+
+ONBOARDING [STANDARD | STANDARD_WITH_ADDON]
+  -> DISCOVERY -> VALIDATION -> REMEDIATION_PLAN -> DOCUMENT_REVIEW
+  -> CLIENT_APPROVAL -> INITIAL_DELIVERY -> MANAGED_SERVICE_ACTIVE
+  -> ANNUAL_REVIEW -> RENEWED | CLOSED
+
+ONBOARDING [SPECIAL]
+  -> acordar alcance, precio, asesor y agenda manualmente
+  -> definir el flujo posterior según lo contratado
 ```
 
 No se debe declarar completada una etapa mientras existan campos críticos sin

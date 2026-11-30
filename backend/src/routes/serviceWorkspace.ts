@@ -25,10 +25,15 @@ router.get('/workspace', requireOrganizationPermission('compliance.read'), async
   try {
     const db = getDb();
     const organizationId = req.organization.id;
-    const [organization, engagement, eligibility, taskStats, nextTasks, reviews, contacts, readiness] = await Promise.all([
+    const [organization, engagement, eligibility, consultationRequest, taskStats, nextTasks, reviews, contacts, readiness] = await Promise.all([
       db.query(`SELECT id, name, legal_name, tax_identifier FROM organizations WHERE id = $1`, [organizationId]),
       db.query(`SELECT * FROM service_engagements WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 1`, [organizationId]),
       db.query(`SELECT * FROM eligibility_assessments WHERE organization_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`, [organizationId]),
+      db.query(`SELECT id, subject_id, created_at FROM compliance_reviews
+        WHERE organization_id = $1 AND subject_type = 'ELIGIBILITY' AND decision = 'ESCALATED'
+          AND subject_id = (SELECT id::text FROM eligibility_assessments WHERE organization_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1)
+          AND comments LIKE 'PERSONALIZED_CONSULTATION_REQUEST:%'
+        ORDER BY created_at DESC LIMIT 1`, [organizationId]),
       db.query(`SELECT status, COUNT(*)::int AS count FROM compliance_tasks WHERE organization_id = $1 GROUP BY status`, [organizationId]),
       db.query(`SELECT * FROM compliance_tasks WHERE organization_id = $1 AND status NOT IN ('COMPLETED', 'CANCELLED') ORDER BY due_date NULLS LAST, priority DESC LIMIT 20`, [organizationId]),
       db.query(`SELECT * FROM periodic_reviews WHERE organization_id = $1 ORDER BY period_start ASC LIMIT 20`, [organizationId]),
@@ -49,6 +54,7 @@ router.get('/workspace', requireOrganizationPermission('compliance.read'), async
       organization: organization.rows[0] || null,
       engagement: engagement.rows[0] || null,
       eligibility: eligibility.rows[0] || null,
+      personalizedConsultationRequest: consultationRequest.rows[0] || null,
       taskStats: taskStats.rows,
       nextTasks: nextTasks.rows,
       periodicReviews: reviews.rows,
@@ -214,7 +220,7 @@ router.post('/eligibility', requireOrganizationPermission('service.manage'), asy
 
 router.post('/eligibility/:id/review', requireOrganizationPermission('service.review'), async (req: any, res) => {
   const professionalStatus = String(req.body.professional_status || '');
-  if (!['APPROVED', 'CHANGES_REQUESTED', 'REJECTED'].includes(professionalStatus)) {
+  if (!['APPROVED', 'CHANGES_REQUESTED'].includes(professionalStatus)) {
     return res.status(400).json({ error: 'Estado de revisión profesional inválido.' });
   }
   const client = await getDb().connect();
@@ -248,7 +254,7 @@ router.post('/eligibility/:id/review', requireOrganizationPermission('service.re
     const row = assessment.rows[0];
     const engagementStatus = professionalStatus === 'APPROVED'
       ? row.decision === 'STANDARD' || row.decision === 'STANDARD_WITH_ADDON' ? 'ACCEPTED' : 'SPECIAL_ASSESSMENT'
-      : professionalStatus === 'REJECTED' ? 'REJECTED' : 'ELIGIBILITY_REVIEW';
+      : 'ELIGIBILITY_REVIEW';
     await client.query(
       `UPDATE service_engagements SET status = $1, updated_at = CURRENT_TIMESTAMP
         WHERE id = $2 AND organization_id = $3`,
@@ -273,6 +279,78 @@ router.post('/eligibility/:id/review', requireOrganizationPermission('service.re
     await client.query('ROLLBACK');
     console.error('Error reviewing eligibility:', error.message);
     res.status(500).json({ error: 'No fue posible registrar la revisión profesional.' });
+  } finally {
+    client.release();
+  }
+});
+
+router.post('/engagement/personalized-consultation', requireOrganizationPermission('service.manage'), async (req: any, res) => {
+  const client = await getDb().connect();
+  try {
+    await client.query('BEGIN');
+    const assessmentResult = await client.query(
+      `SELECT * FROM eligibility_assessments
+        WHERE organization_id = $1
+        ORDER BY created_at DESC, id DESC LIMIT 1 FOR UPDATE`,
+      [req.organization.id]
+    );
+    const assessment = assessmentResult.rows[0];
+    if (!assessment || assessment.rules_version !== ELIGIBILITY_RULES_VERSION || assessment.decision !== 'SPECIAL_ASSESSMENT') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'La solicitud personalizada requiere una evaluación vigente que identifique la necesidad de revisar el alcance.' });
+    }
+    if (!assessment.engagement_id) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'No se encontró el expediente asociado a la evaluación.' });
+    }
+    const engagementResult = await client.query(
+      `SELECT * FROM service_engagements WHERE id = $1 AND organization_id = $2 FOR UPDATE`,
+      [assessment.engagement_id, req.organization.id]
+    );
+    const engagement = engagementResult.rows[0];
+    if (!engagement || engagement.status === 'CLOSED' ||
+        (engagement.status === 'ONBOARDING' && engagement.service_tier !== 'SPECIAL') ||
+        !['ELIGIBILITY_REVIEW', 'SPECIAL_ASSESSMENT', 'ACCEPTED', 'REJECTED', 'ONBOARDING'].includes(engagement.status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'El expediente no está disponible para abrir una ruta personalizada.' });
+    }
+    const existingRequest = await client.query(
+      `SELECT id, subject_id, created_at FROM compliance_reviews
+        WHERE organization_id = $1 AND subject_type = 'ELIGIBILITY' AND subject_id = $2
+          AND decision = 'ESCALATED' AND comments LIKE 'PERSONALIZED_CONSULTATION_REQUEST:%'
+        ORDER BY created_at DESC LIMIT 1`,
+      [req.organization.id, assessment.id]
+    );
+    const updated = await client.query(
+      `UPDATE service_engagements
+          SET status = 'ONBOARDING', service_tier = 'SPECIAL', starts_on = NULL, ends_on = NULL,
+              updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1 AND organization_id = $2 RETURNING *`,
+      [engagement.id, req.organization.id]
+    );
+    const consultationRequest = existingRequest.rowCount
+      ? existingRequest
+      : await client.query(
+        `INSERT INTO compliance_reviews
+         (organization_id, subject_type, subject_id, decision, comments, reviewer_id, rules_version)
+         VALUES ($1, 'ELIGIBILITY', $2, 'ESCALATED', $3, NULL, $4)
+         RETURNING id, subject_id, created_at`,
+        [
+          req.organization.id,
+          assessment.id,
+          'PERSONALIZED_CONSULTATION_REQUEST: La empresa solicita revisar el alcance y definir con un asesor los siguientes pasos personalizados. No es una exclusión ni una conclusión jurídica.',
+          assessment.rules_version
+        ]
+      );
+    await client.query('COMMIT');
+    res.status(existingRequest.rowCount ? 200 : 201).json({
+      engagement: updated.rows[0],
+      personalized_consultation_request: consultationRequest.rows[0]
+    });
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    console.error('Error requesting personalized consultation:', error.message);
+    res.status(500).json({ error: 'No fue posible registrar la solicitud de asesoría personalizada.' });
   } finally {
     client.release();
   }

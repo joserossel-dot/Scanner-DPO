@@ -54,6 +54,34 @@ test('eligibility review and activation require the current rules version', asyn
   assert.match(source, /latest_assessment\.decision IN \('STANDARD', 'STANDARD_WITH_ADDON'\)/);
 });
 
+test('special assessments can request a tenant-scoped, idempotent personalized consultation without rejection or standard activation', async () => {
+  const source = await readFile(routePath('serviceWorkspace'), 'utf8');
+  const frontend = await readFile(new URL('../../frontend/src/pages/dashboard/components/ServiceWorkspaceView.tsx', import.meta.url), 'utf8');
+  const requestRoute = source.match(/router\.post\('\/engagement\/personalized-consultation'[\s\S]*?\n\}\);/)?.[0];
+  const eligibilityReviewRoute = source.match(/router\.post\('\/eligibility\/:id\/review'[\s\S]*?\n\}\);/)?.[0];
+  const activationRoute = source.match(/router\.post\('\/engagement\/activate'[\s\S]*?\n\}\);/)?.[0];
+  assert.ok(requestRoute, 'personalized consultation route exists');
+  assert.ok(eligibilityReviewRoute, 'eligibility review route exists');
+  assert.ok(activationRoute, 'standard activation route exists');
+  assert.match(requestRoute, /requireOrganizationPermission\('service\.manage'\)/);
+  assert.match(requestRoute, /WHERE organization_id = \$1[\s\S]*?\[req\.organization\.id\]/);
+  assert.match(requestRoute, /WHERE id = \$1 AND organization_id = \$2 FOR UPDATE/);
+  assert.match(requestRoute, /assessment\.decision !== 'SPECIAL_ASSESSMENT'/);
+  assert.match(requestRoute, /decision = 'ESCALATED'[\s\S]*?PERSONALIZED_CONSULTATION_REQUEST:%/);
+  assert.match(requestRoute, /INSERT INTO compliance_reviews[\s\S]*VALUES \(\$1, 'ELIGIBILITY', \$2, 'ESCALATED', \$3, NULL, \$4\)/);
+  assert.match(requestRoute, /existingRequest\.rowCount\s*\?\s*existingRequest\s*:\s*await client\.query/);
+  assert.match(requestRoute, /existingRequest\.rowCount \? 200 : 201/);
+  assert.match(requestRoute, /service_tier = 'SPECIAL'/);
+  assert.doesNotMatch(requestRoute, /INSERT INTO (compliance_tasks|periodic_reviews)/);
+  assert.match(eligibilityReviewRoute, /!\['APPROVED', 'CHANGES_REQUESTED'\]\.includes\(professionalStatus\)/);
+  assert.doesNotMatch(eligibilityReviewRoute, /professionalStatus === 'REJECTED'/);
+  assert.match(activationRoute, /latest_assessment\.decision IN \('STANDARD', 'STANDARD_WITH_ADDON'\)/);
+  assert.match(frontend, /Solicitar asesoría personalizada/);
+  assert.match(frontend, /!personalizedConsulting && <section className="card col-12">\s*<h3><ClipboardList[^\n]*Próximas tareas/);
+  assert.match(frontend, /!personalizedConsulting && <section className="card col-12">\s*<h3><CalendarDays[^\n]*Calendario de revisiones/);
+  assert.match(frontend, /!personalizedConsulting && <section className="card col-12">\s*<h3><FileText[^\n]*Paquete documental/);
+});
+
 test('historical eligibility reviews cannot confirm risk factors added by a newer rules version', async () => {
   const source = await readFile(new URL('../../frontend/src/pages/dashboard/components/ServiceWorkspaceView.tsx', import.meta.url), 'utf8');
   assert.match(source, /workspaceData\.eligibility\?\.rules_version === workspaceData\.currentEligibilityRulesVersion/);

@@ -10,6 +10,7 @@ interface Workspace {
   organization: any | null;
   engagement: any | null;
   eligibility: any | null;
+  personalizedConsultationRequest: any | null;
   taskStats: Array<{ status: string; count: number }>;
   nextTasks: any[];
   periodicReviews: any[];
@@ -180,6 +181,22 @@ export default function ServiceWorkspaceView() {
     }
   };
 
+  const requestPersonalizedConsultation = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      const response = await authFetch(`${API_BASE}/api/service/engagement/personalized-consultation`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({})
+      });
+      if (!response.ok) throw new Error(await getApiError(response, 'No fue posible solicitar la asesoría personalizada.'));
+      await loadWorkspace();
+    } catch (cause: any) {
+      setError(cause.message || 'No fue posible solicitar la asesoría personalizada.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const updateTask = async (taskId: string, status: string) => {
     setSaving(true);
     try {
@@ -265,6 +282,10 @@ export default function ServiceWorkspaceView() {
   };
   const engagement = workspace?.engagement;
   const hasCurrentEligibilityRules = Boolean(eligibility?.rules_version && eligibility.rules_version === workspace?.currentEligibilityRulesVersion);
+  const personalizedConsulting = engagement?.status === 'ONBOARDING' && engagement?.service_tier === 'SPECIAL';
+  const canRequestPersonalizedConsultation = eligibility?.decision === 'SPECIAL_ASSESSMENT' && hasCurrentEligibilityRules &&
+    workspace?.permissions?.includes('service.manage') === true &&
+    ['ELIGIBILITY_REVIEW', 'SPECIAL_ASSESSMENT', 'ACCEPTED', 'REJECTED'].includes(engagement?.status) && !personalizedConsulting;
   const canActivate = engagement?.status === 'ACCEPTED' && eligibility?.professional_status === 'APPROVED' && hasCurrentEligibilityRules;
   const canReview = workspace?.permissions?.includes('service.review') === true;
   const canReviewEligibility = canReview && hasCurrentEligibilityRules;
@@ -286,14 +307,14 @@ export default function ServiceWorkspaceView() {
   return (
     <div className="text-left">
       <header className="page-header">
-        <h1 className="page-title">Expediente de implementación y administración</h1>
-        <p className="page-subtitle">Admisibilidad, revisión profesional, tareas y calendario del servicio por 12 meses.</p>
+        <h1 className="page-title">{personalizedConsulting ? 'Expediente de asesoría personalizada' : 'Expediente de implementación y administración'}</h1>
+        <p className="page-subtitle">{personalizedConsulting ? 'Solicitud de asesoría personalizada; el alcance y los siguientes pasos se acordarán con un asesor.' : 'Evaluación de alcance, revisión profesional, tareas y calendario del servicio.'}</p>
       </header>
 
       {error && <div className="card" style={{ borderColor: '#ef4444', color: '#fca5a5', marginBottom: 16 }}>{error}</div>}
 
       <div className="dashboard-grid">
-        <section className="card col-12">
+        {!personalizedConsulting && <section className="card col-12">
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
             <div><h3 style={{ margin: 0 }}>Cobertura verificable del expediente</h3><p style={{ color: 'var(--text-secondary)', marginBottom: 0 }}>Mide antecedentes y evidencias disponibles. No equivale por sí solo a una conclusión jurídica de cumplimiento.</p></div>
             <div style={{ fontSize: 30, fontWeight: 900, color: readinessLight === 'green' ? 'var(--color-success)' : readinessLight === 'red' ? 'var(--color-danger)' : 'var(--color-warning)' }}>{readinessScore}%</div>
@@ -301,7 +322,7 @@ export default function ServiceWorkspaceView() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 8, marginTop: 16 }}>
             {readinessChecks.map(([label, complete]) => <div key={label} style={{ padding: 10, borderRadius: 8, border: `1px solid ${complete ? 'rgba(16,185,129,.35)' : 'rgba(245,158,11,.35)'}`, color: complete ? '#6ee7b7' : '#fcd34d' }}>{complete ? 'Completo' : 'Pendiente'}: {label}</div>)}
           </div>
-        </section>
+        </section>}
         <section className="card col-12">
           <h3>0. Ficha empresarial reutilizable</h3>
           <p style={{ color: 'var(--text-secondary)' }}>Estos datos alimentan el expediente, responsables y documentos generados. Use información confirmada antes de aprobar entregables.</p>
@@ -317,7 +338,7 @@ export default function ServiceWorkspaceView() {
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
             <div>
               <h3 style={{ marginTop: 0 }}>Estado del servicio</h3>
-              <div style={{ fontSize: 22, fontWeight: 800 }}>{engagement?.status || 'SIN EVALUACIÓN'}</div>
+              <div style={{ fontSize: 22, fontWeight: 800 }}>{personalizedConsulting ? 'ASESORÍA PERSONALIZADA SOLICITADA' : engagement?.status || 'SIN EVALUACIÓN'}</div>
               {engagement?.starts_on && <p>Vigencia: {engagement.starts_on} a {engagement.ends_on}</p>}
             </div>
             <button className="btn-action" onClick={() => void loadWorkspace()}><RefreshCw size={14} /> Actualizar</button>
@@ -377,12 +398,22 @@ export default function ServiceWorkspaceView() {
                 <button className="btn-action" disabled={saving} onClick={() => reviewEligibility('CHANGES_REQUESTED')}><AlertTriangle size={14} /> Solicitar cambios</button>
               </div>}
             </div>}
+            {canRequestPersonalizedConsultation && <div style={{ marginTop: 16, padding: 16, border: '1px solid var(--warning-color, #b45309)', borderRadius: 8 }}>
+              <strong>¿La herramienta no alcanza para tu caso?</strong>
+              <p style={{ color: 'var(--text-secondary)' }}>Puedes continuar mediante una asesoría personalizada. La solicitud no es un rechazo: se registrará para acordar con un asesor el alcance y los siguientes pasos. No se activarán tareas ni documentos del paquete estándar automáticamente.</p>
+              <button className="btn-save" disabled={saving} onClick={requestPersonalizedConsultation}>Solicitar asesoría personalizada</button>
+            </div>}
             {canActivate && <button className="btn-save" disabled={saving} onClick={activateEngagement} style={{ marginTop: 16 }}><CheckCircle size={14} /> Activar implementación de 12 meses</button>}
           </section>
         )}
 
         {active && <>
-          <section className="card col-12">
+          {personalizedConsulting && <section className="card col-12">
+            <h3>Solicitud de asesoría personalizada registrada</h3>
+            <p>La empresa sigue en el proceso. Un asesor debe acordar con ustedes el alcance, las actividades y el calendario apropiados. No se aplican automáticamente las tareas, periodicidad ni documentos del paquete estándar.</p>
+            {workspace?.personalizedConsultationRequest?.created_at && <p style={{ color: 'var(--text-secondary)' }}>Solicitud registrada: {String(workspace.personalizedConsultationRequest.created_at).slice(0, 10)}</p>}
+          </section>}
+          {!personalizedConsulting && <section className="card col-12">
             <h3><ClipboardList size={17} /> Próximas tareas</h3>
             <div style={{ display: 'grid', gap: 10 }}>
               {(workspace?.nextTasks || []).map(task => <div key={task.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: 12, border: '1px solid var(--border-color)', borderRadius: 8 }}>
@@ -390,12 +421,12 @@ export default function ServiceWorkspaceView() {
                 {task.status !== 'COMPLETED' && <button className="btn-action" disabled={saving} onClick={() => updateTask(task.id, 'COMPLETED')}>Completar</button>}
               </div>)}
             </div>
-          </section>
-          <section className="card col-12">
+          </section>}
+          {!personalizedConsulting && <section className="card col-12">
             <h3><CalendarDays size={17} /> Calendario de revisiones</h3>
             <p>{workspace?.periodicReviews?.length || 0} revisiones programadas entre controles mensuales, trimestrales y anuales.</p>
-          </section>
-          <section className="card col-12">
+          </section>}
+          {!personalizedConsulting && <section className="card col-12">
             <h3><FileText size={17} /> Paquete documental</h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
               {[
@@ -420,7 +451,7 @@ export default function ServiceWorkspaceView() {
                 </div>
               </div>)}
             </div>
-          </section>
+          </section>}
           <section className="card col-12">
             <h3><UserCheck size={17} /> Solicitudes ARCO+ administradas</h3>
             {arcoRequests.length === 0 && <p style={{ color: 'var(--text-secondary)' }}>No existen solicitudes registradas.</p>}

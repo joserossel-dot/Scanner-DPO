@@ -4,7 +4,7 @@
 
 ## Resumen ejecutivo
 
-Scanner DPO ya cuenta con piezas útiles —registro, admisibilidad con revisión profesional, descubrimiento adaptativo, escáner estático, inventario RoPA, tareas, documentos revisables y gestión ARCO+— pero no las presenta como una ruta continua. La admisibilidad `SME_SCOPE_V4` pregunta por volumen elevado de datos y datos sensibles para orientar posible asesoría adicional, sin exclusión automática. Hay dos carriles que se cruzan parcialmente: el workspace del servicio gestionado y el diagnóstico/escáner tradicional. Las respuestas, hallazgos, planes, tareas y documentos se guardan en modelos diferentes; por eso un hallazgo o una respuesta desconocida no pasa automáticamente al backlog operativo ni a los documentos.
+Scanner DPO ya cuenta con piezas útiles —registro, admisibilidad con revisión profesional, descubrimiento adaptativo, escáner estático, inventario RoPA, tareas, documentos revisables y gestión ARCO+— pero no las presenta como una ruta continua. La admisibilidad `SME_SCOPE_V4` pregunta por volumen elevado de datos y datos sensibles para orientar posible asesoría adicional, sin exclusión automática. El expediente ya permite solicitar esa continuidad: el caso pasa a `ONBOARDING`/`SPECIAL` y queda auditado como `ESCALATED`, sin activar tareas, calendario o documentos estándar. La asignación, cotización, notificaciones y agenda siguen siendo manuales. Hay dos carriles que se cruzan parcialmente: el workspace del servicio gestionado y el diagnóstico/escáner tradicional. Las respuestas, hallazgos, planes, tareas y documentos se guardan en modelos diferentes; por eso un hallazgo o una respuesta desconocida no pasa automáticamente al backlog operativo ni a los documentos.
 
 ## Mapa de pantallas y datos
 
@@ -17,6 +17,8 @@ flowchart TD
   E --> F[Activar engagement]
   F --> G[Tareas y calendario del servicio]
   F --> H[Borradores documentales revisables]
+  D --> S[Solicitar asesoría personalizada]
+  S --> T[ONBOARDING / SPECIAL: alcance manual]
 
   B --> I[Dashboard: pestaña Diagnóstico]
   I --> J[Descubrimiento adaptativo]
@@ -37,8 +39,9 @@ El diagrama muestra componentes y persistencias; no implica que todos los usuari
 | Etapa actual | UI y API principales | Qué persiste y estado del flujo |
 |---|---|---|
 | Registro/login y organización | `/register`, `/login`; `POST /api/auth/register`, `POST /api/auth/login` | El registro crea usuario, organización, membresía owner y organización por defecto. El login requiere verificación. La UI protege `/dashboard`; la pestaña se conserva en `?tab=...` y admite recarga/enlace directo. El selector de organización sigue sin estar expuesto. |
-| Workspace y admisibilidad | Pestaña Servicio; `GET /api/service/workspace`, `POST /api/service/eligibility` | La ficha admite identidad y contactos. La admisibilidad V3 pide trabajadores, actividad, operación en Chile y revisión explícita de riesgos; guarda respuestas y versión. “No sé” o actividades fuera de las dos categorías iniciales derivan a revisión humana. La evaluación no confirma cumplimiento ni completa el criterio de sitio web. |
-| Activación del servicio | Revisión por rol `service.review`; endpoint de activación del workspace | Se exige revisión profesional. Las evaluaciones heredadas no se pueden aprobar/activar y la activación usa la última evaluación vigente, con decisión elegible. Una vez activo, el sistema crea tareas/calendario de servicio. |
+| Workspace y admisibilidad | Pestaña Servicio; `GET /api/service/workspace`, `POST /api/service/eligibility` | La ficha admite identidad y contactos. La admisibilidad V4 pide trabajadores, actividad, operación en Chile y revisión explícita de riesgos, volumen alto y datos sensibles; guarda respuestas y versión. “No sé”, activadores y actividades fuera de las dos categorías iniciales pueden derivar a revisión humana. La evaluación no confirma cumplimiento ni completa el criterio de sitio web. |
+| Continuidad personalizada | Expediente Servicio; `POST /api/service/engagement/personalized-consultation` | Para una evaluación vigente `SPECIAL_ASSESSMENT`, la persona autorizada puede registrar una solicitud tenant-scoped e idempotente. Se guarda como `ESCALATED` y el engagement cambia a `ONBOARDING`/`SPECIAL`; el workspace presenta una ruta personalizada y oculta tareas, calendario, indicador de preparación y documentos estándar. Cotización, asignación, contacto y agenda siguen manuales. |
+| Activación del servicio | Revisión por rol `service.review`; endpoint de activación del workspace | Solo `STANDARD` y `STANDARD_WITH_ADDON` pueden activar el paquete estándar después de revisión profesional. Las evaluaciones heredadas no se pueden aprobar/activar y la activación usa la última evaluación vigente. Una vez activo el paquete estándar, el sistema crea sus tareas/calendario. |
 | Descubrimiento adaptativo | Pestaña Diagnóstico; `GET /api/discovery/schema`, sesiones y procesos | Persiste sesión, respuestas, desconocidos y completitud; al volver, la UI recupera la sesión actual y sus procesos. Permite reabrir/editar procesos no mapeados y generar borradores RoPA. Procesos ya mapeados quedan en solo lectura; los desconocidos aún no crean tareas concretas. |
 | Cuestionario legado | Panel “cuestionario especializado anterior”; `POST /api/reports/evaluate` | Guarda respuestas, hallazgos y `action_plan` en `audit_reports`; puede proponer borradores RoPA. Es un segundo carril y guarda al enviar, no cada cambio. El endpoint de diagnóstico combina cuestionario y último escaneo. |
 | Escáner web | Pestaña Scanner; `POST /api/scan`, `/api/scan/latest`, `/api/scan/history` | Ejecuta auditoría estática y persiste URL, score, hallazgos, páginas y `action_plan` en `audit_reports`. El formulario es independiente del onboarding, no fija el sitio en la organización y parte con una URL local de demostración. No es un pentest ni una confirmación jurídica. |

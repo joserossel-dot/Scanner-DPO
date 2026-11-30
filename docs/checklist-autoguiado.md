@@ -54,6 +54,8 @@
 - [x] `SME_SCOPE_V4` exige respuestas explícitas y agrega señales declaradas de volumen elevado de datos y datos sensibles; “Sí” o incertidumbre puede derivar a revisión de alcance/asesoría adicional. Los registros anteriores conservan su versión de reglas y deben reevaluarse bajo V4 para aprobar/activar.
 - [x] Actividades distintas de servicios profesionales/digitales, códigos desconocidos y evaluaciones históricas no pueden aprobarse/activarse sin nueva evaluación vigente; los casos fuera del segmento se enrutan provisionalmente a revisión humana, no a rechazo.
 - [x] Decisión del usuario: no excluir automáticamente empresas por tamaño, volumen de datos o tratamiento sensible; señalar que pueden requerir asesoría adicional y revisión de alcance.
+- [x] Para `SPECIAL_ASSESSMENT`, implementar botón de asesoría personalizada, solicitud tenant-scoped e idempotente registrada como `ESCALATED`, y expediente `ONBOARDING`/`SPECIAL` sin activar tareas, calendario, preparación ni documentos del paquete estándar.
+- [ ] Definir precio/cotización, asignación de asesor, contacto, notificaciones, agenda y SLA antes de prometer atención; hoy estos pasos son manuales.
 - [ ] Validar definición de pyme, conteo de trabajadores, umbrales actuales (>100/>250, aún provisionales), actividades incluidas, requisito de sitio web y oferta/formato para asesoría adicional.
 - [ ] Incorporar y validar la captura del sitio web, su relación con el segmento inicial y una salida de onboarding diferenciada; el sitio web aún no se captura ni evalúa.
 - [ ] Versionar los criterios comerciales y los activadores que se validen; no permitir que datos incompletos sobre sitio, segmento o factores de riesgo produzcan una admisibilidad estándar.

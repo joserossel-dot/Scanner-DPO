@@ -43,6 +43,12 @@ Solicitar revisión profesional cuando se declare o no pueda descartarse razonab
 
 Estos son activadores conservadores de revisión de alcance, no conclusiones automáticas sobre ilegalidad. En especial, la industria por sí sola debe orientar preguntas: el profesional debe confirmar el tratamiento efectivo y el alcance. La lista coincide en lo principal con `docs/managed-service-spec.md`, pero requiere validar casos límite y campos que hoy no existen en el formulario.
 
+### Continuidad cuando el resultado es `SPECIAL_ASSESSMENT`
+
+La empresa puede solicitar una asesoría personalizada desde el expediente cuando la evaluación vigente identifica revisión especializada. El envío no la excluye ni equivale a aprobación jurídica: se registra como `ESCALATED` en el historial y el expediente pasa a `ONBOARDING` con `service_tier='SPECIAL'`. Esta ruta no habilita la activación estándar ni asigna por defecto tareas, calendario de 12 meses o documentos del paquete estándar.
+
+El asesor debe acordar manualmente alcance, precio, responsable, contacto y agenda. La plataforma aún no automatiza asignación, notificaciones, cotización ni programación; no se debe prometer un plazo de atención hasta definir capacidad y SLA. Los umbrales comerciales y condiciones de esta oferta siguen sujetos a validación.
+
 ## 4. Respuestas y explicabilidad requeridas
 
 Antes de emitir una ruta automática, el cuestionario de admisibilidad debería capturar, como mínimo:
