@@ -1,6 +1,5 @@
 import { authFetch } from '../../../lib/authFetch';
 import { API_BASE } from '../../../lib/api';
-import { complianceTrafficLight } from '../../../lib/complianceTrafficLight';
 import React, { useState, useEffect } from 'react';
 import { 
   FileText, 
@@ -61,12 +60,15 @@ interface DossierData {
   company_name: string;
   company_email: string;
   created_at: string;
-  latest_score: number;
+  has_assessment?: boolean;
+  assessment_type?: string | null;
+  assessment_created_at?: string | null;
+  latest_score: number | null;
   severity_counts: {
-    leve: number;
-    grave: number;
-    gravisima: number;
-  };
+    leve?: number;
+    grave?: number;
+    gravisima?: number;
+  } | null;
   last_policy_updated: string | null;
   transfers: {
     total: number;
@@ -110,8 +112,27 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
       if (response.ok && docsResponse.ok) {
         const dossier = await response.json();
         const docs = await docsResponse.json();
-        setData(dossier);
-        setDocuments(docs);
+        const rawScore = dossier.latest_score;
+        const parsedScore = typeof rawScore === 'number'
+          ? rawScore
+          : typeof rawScore === 'string' && rawScore.trim() !== ''
+            ? Number(rawScore)
+            : Number.NaN;
+        const hasAssessment = typeof dossier.has_assessment === 'boolean'
+          ? dossier.has_assessment
+          : Number.isFinite(parsedScore);
+        setData({
+          ...dossier,
+          has_assessment: hasAssessment,
+          latest_score: hasAssessment && Number.isFinite(parsedScore) ? parsedScore : null,
+          severity_counts: dossier.severity_counts && typeof dossier.severity_counts === 'object' ? dossier.severity_counts : null,
+          transfers: { total: 0, with_scc: 0, ...(dossier.transfers || {}) },
+          risks: { total: 0, mitigated: 0, ...(dossier.risks || {}) },
+          ropa: { confirmed_count: 0, ...(dossier.ropa || {}) },
+          ropa_processes: Array.isArray(dossier.ropa_processes) ? dossier.ropa_processes : [],
+          action_plan: Array.isArray(dossier.action_plan) ? dossier.action_plan : []
+        });
+        setDocuments(Array.isArray(docs) ? docs : []);
       } else {
         setErrorMsg('No se pudo compilar la información de auditoría del inquilino.');
       }
@@ -195,14 +216,17 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
   }
 
   const getDpaPercent = () => {
-    if (data.transfers.total === 0) return 100;
+    if (data.transfers.total <= 0) return null;
     return Math.round((data.transfers.with_scc / data.transfers.total) * 100);
   };
 
   const getRiskPercent = () => {
-    if (data.risks.total === 0) return 100;
+    if (data.risks.total <= 0) return null;
     return Math.round((data.risks.mitigated / data.risks.total) * 100);
   };
+
+  const hasNumericScore = typeof data.latest_score === 'number' && Number.isFinite(data.latest_score);
+  const hasAssessment = data.has_assessment ?? hasNumericScore;
 
   return (
     <div className="space-y-6 relative text-left">
@@ -262,8 +286,8 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
               <FileText size={18} />
             </div>
             <div>
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Generador de Dossier Audit-Ready</h4>
-              <p className="text-[11px] text-slate-400 mt-0.5">Informe unificado de descargos ante requerimientos de fiscalización formal de la Agencia.</p>
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Dossier de evidencia para revisión</h4>
+              <p className="text-[11px] text-slate-400 mt-0.5">Resumen de los antecedentes registrados en el expediente. No constituye una certificación de cumplimiento.</p>
             </div>
           </div>
           <div className="flex gap-3">
@@ -278,7 +302,7 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
               className="flex items-center gap-1.5 py-1.5 px-4 bg-indigo-600 hover:bg-indigo-500 font-bold rounded-lg text-white text-xs transition-all shadow-md"
             >
               <Printer size={14} />
-              <span>Exportar a PDF (Audit-Ready)</span>
+              <span>Exportar dossier a PDF</span>
             </button>
           </div>
         </div>
@@ -291,10 +315,10 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
         <div className="border-b-2 border-slate-900 pb-6 flex justify-between items-start">
           <div className="space-y-1">
             <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 bg-slate-100 border border-slate-250 px-2 py-0.5 rounded">
-              Expediente de Evidencia Legal
+              Expediente de Evidencia de Privacidad
             </span>
             <h1 className="text-2xl font-black text-slate-900 font-serif" style={{ margin: '8px 0 0 0' }}>
-              DOSSIER OFICIAL DE CUMPLIMIENTO
+              DOSSIER DE EVIDENCIA DE PRIVACIDAD
             </h1>
             <p className="text-xs font-semibold text-slate-650" style={{ margin: 0 }}>
               Ley N° 21.719 sobre Protección de Datos Personales • República de Chile
@@ -313,7 +337,7 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
             <div className="text-xs font-bold text-slate-800 mt-1">{data.company_name}</div>
           </div>
           <div>
-            <div className="text-[10px] text-slate-450 uppercase font-extrabold tracking-wider">Canal de Contacto DPO</div>
+            <div className="text-[10px] text-slate-450 uppercase font-extrabold tracking-wider">Correo de la cuenta de la organización</div>
             <div className="text-xs font-bold text-slate-800 mt-1">{data.company_email}</div>
           </div>
           <div>
@@ -328,35 +352,37 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
         <div className="py-4 space-y-4 border-b border-slate-200">
           <div className="flex items-center gap-2">
             <Award className="text-indigo-650 w-5 h-5" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 font-serif">Sección 1: Resumen Ejecutivo de Cumplimiento</h2>
+            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 font-serif">Sección 1: Resumen de antecedentes</h2>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
             {/* Score circle gauge */}
             <div className="md:col-span-4 flex flex-col items-center justify-center p-4 bg-slate-50 border border-slate-150 rounded-xl">
               <div className="relative flex items-center justify-center">
-                <span className={`text-3xl font-black font-mono ${complianceTrafficLight(data.latest_score) === 'green' ? 'text-emerald-700' : complianceTrafficLight(data.latest_score) === 'red' ? 'text-rose-700' : 'text-amber-600'}`}>{data.latest_score}%</span>
+                <span className="text-3xl font-black font-mono text-slate-700">{hasNumericScore ? `${data.latest_score}%` : 'N/D'}</span>
               </div>
-              <div className="text-[10px] font-extrabold uppercase text-slate-500 mt-2">Índice Global de Apego</div>
+              <div className="text-[10px] font-extrabold uppercase text-slate-500 mt-2">Puntuación del último registro</div>
+              <div className="text-[10px] text-slate-500 mt-1">{hasAssessment ? `Fuente: ${data.assessment_type || 'evaluación registrada'}. No mide cumplimiento legal.` : 'Sin evaluación registrada'}</div>
+              {!hasNumericScore && hasAssessment && <div className="text-[10px] text-slate-500 mt-1">Puntuación no disponible</div>}
             </div>
 
             {/* Severity stats and description */}
             <div className="md:col-span-8 space-y-3.5">
               <p className="text-xs text-slate-700 leading-relaxed text-justify" style={{ margin: 0 }}>
-                Este informe compila la evidencia legal, la auditoría del consentimiento web (CMP) y las medidas operativas aplicadas por la organización en conformidad con las directrices y exigencias de fiscalización de la Ley N° 21.719 en Chile.
+                Este resumen se basa en la información y evidencia registrada en el expediente. No certifica cumplimiento ni reemplaza una revisión profesional; la ausencia de registros no demuestra que no existan riesgos o brechas.
               </p>
               
               <div className="flex gap-4">
                 <div className="text-center bg-rose-50 border border-rose-200 rounded px-3 py-1">
-                  <div className="text-xs font-black text-rose-700">{data.severity_counts.gravisima}</div>
+                  <div className="text-xs font-black text-rose-700">{hasAssessment && typeof data.severity_counts?.gravisima === 'number' ? data.severity_counts.gravisima : '—'}</div>
                   <div className="text-[9px] font-bold text-rose-500 uppercase">Gravísimas</div>
                 </div>
                 <div className="text-center bg-amber-50 border border-amber-200 rounded px-3 py-1">
-                  <div className="text-xs font-black text-amber-700">{data.severity_counts.grave}</div>
+                  <div className="text-xs font-black text-amber-700">{hasAssessment && typeof data.severity_counts?.grave === 'number' ? data.severity_counts.grave : '—'}</div>
                   <div className="text-[9px] font-bold text-amber-500 uppercase">Graves</div>
                 </div>
                 <div className="text-center bg-emerald-50 border border-emerald-200 rounded px-3 py-1">
-                  <div className="text-xs font-black text-emerald-700">{data.severity_counts.leve}</div>
+                  <div className="text-xs font-black text-emerald-700">{hasAssessment && typeof data.severity_counts?.leve === 'number' ? data.severity_counts.leve : '—'}</div>
                   <div className="text-[9px] font-bold text-emerald-500 uppercase">Leves</div>
                 </div>
               </div>
@@ -375,7 +401,7 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
             <div className="space-y-2 bg-slate-50/50 p-4 border border-slate-150 rounded-xl">
               <h4 className="font-bold text-slate-900 text-xs">Matriz de Prevención de Riesgos (Art. 49 let. d)</h4>
               <p className="leading-relaxed">
-                La organización mantiene un modelo de prevención delictual y de infracciones operacionales activo y mapeado en base a procesos de negocio.
+                Este apartado resume los riesgos que se hayan registrado y revisado. Si no hay registros, el estado es desconocido y no equivale a ausencia de riesgos.
               </p>
               <div className="flex justify-between items-center pt-1">
                 <span>Riesgos Totales Evaluados:</span>
@@ -383,14 +409,14 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
               </div>
               <div className="flex justify-between items-center">
                 <span>Riesgos con Control Mitigado:</span>
-                <span className="font-bold text-slate-900">{data.risks.mitigated} ({getRiskPercent()}%)</span>
+                <span className="font-bold text-slate-900">{data.risks.total > 0 ? `${data.risks.mitigated} de ${data.risks.total} (${getRiskPercent()}%)` : 'Sin riesgos registrados; no evaluable'}</span>
               </div>
             </div>
 
             <div className="space-y-2 bg-slate-50/50 p-4 border border-slate-150 rounded-xl">
               <h4 className="font-bold text-slate-900 text-xs">Gobernanza de Información Obligatoria (Art. 14 ter)</h4>
               <p className="leading-relaxed">
-                En cumplimiento del principio de transparencia informativa activa, se mantiene una política oficial disponible para todos los titulares de datos.
+                Estado de la política de privacidad registrada en el expediente. Su existencia no confirma por sí sola que esté completa o vigente.
               </p>
               <div className="pt-2 flex justify-between items-center">
                 <span className="text-[10px] text-slate-455 uppercase font-extrabold">Última Actualización de Política</span>
@@ -432,7 +458,7 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
                       <td className="py-2 px-3 font-semibold text-slate-950 border border-slate-200">{p.process_name}</td>
                       <td className="py-2 px-3 text-slate-700 border border-slate-200">{p.purpose}</td>
                       <td className="py-2 px-3 text-slate-650 border border-slate-200">
-                        {p.data_categories.join(', ')}
+                        {Array.isArray(p.data_categories) ? p.data_categories.join(', ') : 'Sin dato registrado'}
                       </td>
                       <td className="py-2 px-3 text-slate-700 font-mono text-[10px] border border-slate-200">{p.legal_basis}</td>
                     </tr>
@@ -456,20 +482,20 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
             <div className="space-y-2 bg-slate-50/50 p-4 border border-slate-150 rounded-xl col-span-2">
               <h4 className="font-bold text-slate-900 text-xs">Proveedores y Encargados del Tratamiento (Art. 15 bis)</h4>
               <p className="leading-relaxed">
-                Todos los datos personales transferidos a contratistas y proveedores externos se encuentran cubiertos bajo garantías de confidencialidad y procesamiento.
+                Resumen de transferencias internacionales y de las cláusulas registradas. Se requiere revisión de los proveedores y de la documentación aplicable.
               </p>
               <div className="grid grid-cols-3 gap-4 pt-2 text-center">
                 <div className="p-2 border border-slate-150 rounded">
                   <div className="font-bold text-slate-950">{data.transfers.total}</div>
-                  <div className="text-[9px] text-slate-500 uppercase mt-0.5">Proveedores</div>
+                  <div className="text-[9px] text-slate-500 uppercase mt-0.5">Transferencias registradas</div>
                 </div>
                 <div className="p-2 border border-slate-150 rounded">
                   <div className="font-bold text-slate-950">{data.transfers.with_scc}</div>
-                  <div className="text-[9px] text-slate-500 uppercase mt-0.5">Con Cláusulas SCC</div>
+                  <div className="text-[9px] text-slate-500 uppercase mt-0.5">Con SCC registrado</div>
                 </div>
                 <div className="p-2 border border-slate-150 rounded">
-                  <div className="font-bold text-slate-950">{getDpaPercent()}%</div>
-                  <div className="text-[9px] text-slate-500 uppercase mt-0.5">Cobertura Legal</div>
+                  <div className="font-bold text-slate-950">{getDpaPercent() === null ? 'N/D' : `${getDpaPercent()}%`}</div>
+                  <div className="text-[9px] text-slate-500 uppercase mt-0.5">Proporción con SCC registrado</div>
                 </div>
               </div>
             </div>
@@ -480,10 +506,10 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
         <div className="py-5 space-y-4 border-t border-slate-200">
           <div className="flex items-center gap-2">
             <ShieldCheck className="text-indigo-650 w-5 h-5" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 font-serif">Sección 4: Plan de Mitigación de Brechas de Seguridad (Accountability)</h2>
+            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 font-serif">Sección 4: Acciones para revisión y seguimiento</h2>
           </div>
           <p className="text-xs text-slate-700 leading-relaxed font-semibold" style={{ margin: 0 }}>
-            Las siguientes medidas y acciones recomendadas constituyen el compromiso de debida diligencia de la organización para subsanar los riesgos identificados:
+            Las siguientes acciones se derivan de los antecedentes registrados y se ofrecen para revisión y seguimiento. Su inclusión no confirma por sí sola la existencia ni la subsanación de un riesgo:
           </p>
           
           {data.action_plan && data.action_plan.length > 0 ? (
@@ -513,7 +539,7 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
               ))}
             </div>
           ) : (
-            <p className="text-xs text-emerald-600 font-semibold">🟢 Sin brechas de cumplimiento críticas (graves o gravísimas) pendientes de mitigar.</p>
+            <p className="text-xs text-amber-700 font-semibold">{hasAssessment && (data.ropa?.confirmed_count || 0) > 0 ? 'La evaluación disponible no muestra acciones prioritarias abiertas. Revise el alcance y la evidencia antes de sacar conclusiones.' : 'No hay una evaluación sustentada en un inventario RoPA confirmado. No es posible concluir que no existan brechas pendientes.'}</p>
           )}
         </div>
 
@@ -584,18 +610,9 @@ export default function AuditDossierView({ token }: AuditDossierViewProps) {
           )}
         </div>
 
-        {/* Signatures block */}
-        <div className="mt-12 pt-8 border-t border-slate-200 grid grid-cols-2 gap-10">
-          <div className="text-center space-y-1">
-            <div className="w-48 h-0.5 bg-slate-300 mx-auto mb-2"></div>
-            <div className="text-xs font-bold text-slate-900">Representante Legal</div>
-            <div className="text-[10px] text-slate-500 uppercase font-mono">{data.company_name}</div>
-          </div>
-          <div className="text-center space-y-1">
-            <div className="w-48 h-0.5 bg-slate-300 mx-auto mb-2"></div>
-            <div className="text-xs font-bold text-slate-900">Delegado de Protección de Datos (DPO)</div>
-            <div className="text-[10px] text-slate-500 uppercase font-mono">DPO Suite Validado</div>
-          </div>
+        {/* Validation notice: no signatures are implied or stored here */}
+        <div className="mt-12 pt-6 border-t border-slate-200 text-xs text-slate-700">
+          <strong>Validación pendiente:</strong> la organización debe revisar la exactitud, vigencia y respaldo de estos antecedentes antes de utilizarlos como soporte documental.
         </div>
 
         {/* Legal Disclaimer */}

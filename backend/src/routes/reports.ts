@@ -406,10 +406,25 @@ router.get('/dossier', requireOrganizationPermission('compliance.read'), async (
 
     // 2. Get latest score
     const reportRes = await db.query(
-      'SELECT score, severity_counts, findings, action_plan, created_at FROM audit_reports WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 1',
+      'SELECT score, severity_counts, findings, action_plan, created_at, questionnaire_answers, pages_analyzed FROM audit_reports WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 1',
       [req.organization.id]
     );
-    const latestReport = reportRes.rows[0] || { score: 100, severity_counts: { leve: 0, grave: 0, gravisima: 0 }, findings: [], action_plan: [] };
+    const hasAssessment = reportRes.rows.length > 0;
+    const latestReport = reportRes.rows[0] || { score: null, severity_counts: null, findings: [], action_plan: [], created_at: null };
+    const storedScore = latestReport.score;
+    const parsedScore = typeof storedScore === 'number'
+      ? storedScore
+      : typeof storedScore === 'string' && storedScore.trim() !== ''
+        ? Number(storedScore)
+        : Number.NaN;
+    const severityCounts = latestReport.severity_counts && typeof latestReport.severity_counts === 'object'
+      ? latestReport.severity_counts
+      : null;
+    const assessmentType = latestReport.questionnaire_answers
+      ? 'Cuestionario interno'
+      : Array.isArray(latestReport.pages_analyzed) && latestReport.pages_analyzed.length > 0
+        ? 'Escáner web'
+        : 'Evaluación registrada';
 
     // 3. Get latest privacy policy timestamp
     const policyRes = await db.query(
@@ -453,8 +468,11 @@ router.get('/dossier', requireOrganizationPermission('compliance.read'), async (
       company_name: company.company_name,
       company_email: company.email,
       created_at: company.created_at,
-      latest_score: latestReport.score,
-      severity_counts: latestReport.severity_counts,
+      has_assessment: hasAssessment,
+      assessment_type: hasAssessment ? assessmentType : null,
+      assessment_created_at: latestReport.created_at,
+      latest_score: hasAssessment && Number.isFinite(parsedScore) ? parsedScore : null,
+      severity_counts: severityCounts,
       last_policy_updated: latestPolicy ? latestPolicy.updated_at : null,
       transfers: {
         total: totalTransfers,

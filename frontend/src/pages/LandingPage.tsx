@@ -107,11 +107,11 @@ export default function LandingPage() {
         <div className="absolute top-1/3 left-1/4 w-72 h-72 bg-emerald-600/5 rounded-full blur-3xl -z-10 pointer-events-none"></div>
 
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-950/50 border border-indigo-800/30 text-indigo-400 text-xs font-semibold mb-8 tracking-wide animate-pulse">
-          🛡️ Solución Integral de Cumplimiento Normativo
+          Herramientas para gestionar privacidad y protección de datos
         </div>
 
         <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight max-w-4xl mx-auto leading-tight md:leading-none text-white">
-          Blindaje integral contra las sanciones de la nueva{' '}
+          Prepara la gestión de privacidad de tu organización para la nueva{' '}
           <span className="bg-gradient-to-r from-indigo-400 via-indigo-500 to-indigo-300 bg-clip-text text-transparent">
             Ley N° 21.719
           </span>{' '}
@@ -119,7 +119,7 @@ export default function LandingPage() {
         </h1>
 
         <p className="mt-6 text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed">
-          Automatiza el cumplimiento web e interno en tiempo récord con nuestra plataforma SaaS y el acompañamiento de consultores legales y técnicos expertos.
+          Organiza tareas, evidencia y revisiones de privacidad con software autoguiado y acompañamiento legal y técnico cuando lo necesites. La plataforma apoya el proceso; no certifica el cumplimiento.
         </p>
 
         {/* Lead Magnet Double-Input Form */}
@@ -216,7 +216,7 @@ export default function LandingPage() {
                   <h3 className="text-2xl font-extrabold text-white mt-1">
                     Análisis de cookies y scripts para: <span className="text-indigo-400 font-mono text-xl">{scanResult.url}</span>
                   </h3>
-                  <p className="text-slate-400 text-xs mt-2">Evaluado en tiempo real conforme a las regulaciones de la Ley N° 21.719 en Chile.</p>
+                  <p className="text-slate-400 text-xs mt-2">Revisión técnica de cookies y scripts observados en esta ejecución. No es una auditoría legal integral ni determina cumplimiento.</p>
                 </div>
 
                 {/* score ring */}
@@ -237,14 +237,14 @@ export default function LandingPage() {
                   </svg>
                   <div className="text-center z-10">
                     <span className="text-2xl font-extrabold text-white block">{scanResult.score}%</span>
-                    <span className="text-[9px] text-slate-500 uppercase font-bold tracking-wider">Score</span>
+                    <span className="text-[9px] text-slate-500 uppercase font-bold tracking-wider">Indicador técnico</span>
                   </div>
                 </div>
               </div>
 
               {/* Findings grid */}
               <div className="space-y-4">
-                <h4 className="font-bold text-sm text-white uppercase tracking-wider">Brechas y Vulnerabilidades Web Detectadas</h4>
+                <h4 className="font-bold text-sm text-white uppercase tracking-wider">Observaciones técnicas del escaneo</h4>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {scanResult.findings && scanResult.findings.map((f: any, idx: number) => (
@@ -261,7 +261,7 @@ export default function LandingPage() {
                     </div>
                   ))}
                   {(!scanResult.findings || scanResult.findings.length === 0) && (
-                    <p className="text-slate-400 text-xs col-span-2 text-center py-4">No se detectaron brechas críticas externas de scripts o cookies.</p>
+                    <p className="text-slate-400 text-xs col-span-2 text-center py-4">No se detectaron hallazgos dentro del alcance del escáner. Esto no demuestra ausencia de otros riesgos o brechas.</p>
                   )}
                 </div>
               </div>
@@ -301,7 +301,7 @@ export default function LandingPage() {
                     Desbloquea el plan de mitigación priorizado y las herramientas de remedición
                   </h5>
                   <p className="text-xs text-slate-400 mt-2 max-w-sm mb-5">
-                    Genera anexos DPA, cláusulas SCC, configura el CMP y obtén el score de cumplimiento legal al 100%.
+                    Organiza documentos, tareas y evidencia para revisión. El porcentaje de cobertura no es una certificación de cumplimiento.
                   </p>
                   <button
                     onClick={() => navigate(`/register?email=${encodeURIComponent(emailInput)}`)}
@@ -448,7 +448,7 @@ export default function LandingPage() {
                 </li>
                 <li className="flex items-center gap-3">
                   <CheckCircle size={16} className="text-emerald-500 flex-shrink-0" />
-                  <span><strong>Auditoría de Certificación:</strong> Sellos de adecuación final.</span>
+                  <span><strong>Revisión externa:</strong> Análisis de antecedentes y recomendaciones.</span>
                 </li>
               </ul>
             </div>
@@ -469,7 +469,7 @@ export default function LandingPage() {
               Metodología Híbrida de 5 Fases
             </h2>
             <p className="text-slate-400 mt-4">
-              El camino estructurado y probado hacia la total adecuación normativa en tu organización.
+              Un recorrido estructurado para registrar antecedentes, revisar brechas y dar seguimiento a medidas en tu organización.
             </p>
           </div>
 
@@ -508,8 +508,8 @@ export default function LandingPage() {
               },
               {
                 fase: 'Fase 5',
-                title: 'Certificación de Cierre',
-                desc: 'Auditoría de validación final externa del programa de cumplimiento y entrega del informe anual de gobernanza ante el directorio.',
+                title: 'Revisión de cierre',
+                desc: 'Revisión final externa de los antecedentes y acciones del programa; el resumen de resultados no constituye una certificación de cumplimiento.',
                 icon: <CheckCircle size={18} />,
                 align: 'right'
               }

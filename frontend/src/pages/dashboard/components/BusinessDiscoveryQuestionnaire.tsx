@@ -103,7 +103,7 @@ export default function BusinessDiscoveryQuestionnaire({ onDraftCreated }: { onD
       });
       if (!response.ok) throw new Error(await getApiError(response, 'No fue posible guardar esta actividad.'));
       const saved = await response.json();
-      if (!isEditing) setSelected(current => current && current.code === selected.code ? { ...current, id: saved.id } : current);
+      if (!isEditing) setSelected((current: any) => current && current.code === selected.code ? { ...current, id: saved.id } : current);
       setResult(saved);
       setProcesses(current => current.some(process => process.id === saved.id)
         ? current.map(process => process.id === saved.id ? saved : process)

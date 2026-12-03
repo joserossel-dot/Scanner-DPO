@@ -70,9 +70,9 @@ export default function DiagnosisResultsView({
   const [helpSuccessMsg, setHelpSuccessMsg] = useState<string | null>(null);
 
   const handleScheduleMeeting = (f: DiagnosisFinding) => {
-    const subject = encodeURIComponent(`[Scanner DPO] Brecha pendiente: ${f.description}`);
+    const subject = encodeURIComponent(`[Scanner DPO] Punto de privacidad para revisar: ${f.description}`);
     const body = encodeURIComponent(
-      `Se detectó la siguiente brecha de cumplimiento (Ley 21.719):\n\n` +
+      `Se registró el siguiente punto para revisión de privacidad (Ley 21.719):\n\n` +
       `Hallazgo: ${f.description}\n` +
       `Severidad: ${f.severity}\n` +
       `Recomendación: ${f.recommendation}\n\n` +
@@ -324,7 +324,7 @@ export default function DiagnosisResultsView({
                     <span className="text-xs text-rose-400 font-semibold">⚠️ Error al cargar los hallazgos de la fase 1.</span>
                   </div>
                 ) : (
-                  <p className="text-xs text-emerald-450 font-semibold py-2">🟢 Fase Completada: Sin hallazgos web o digitales pendientes.</p>
+                  <p className="text-xs text-emerald-450 font-semibold py-2">No hay hallazgos web o digitales en los datos disponibles. Verifica que el diagnóstico tenga cobertura suficiente; esto no confirma ausencia de brechas.</p>
                 )
               ) : (
                 phase1Findings.map((f, idx) => (
@@ -398,7 +398,7 @@ export default function DiagnosisResultsView({
                     <span className="text-xs text-rose-400 font-semibold">⚠️ Error al cargar los hallazgos de la fase 2.</span>
                   </div>
                 ) : (
-                  <p className="text-xs text-emerald-450 font-semibold py-2">🟢 Fase Completada: Su blindaje documental y contratos están en regla.</p>
+                  <p className="text-xs text-emerald-450 font-semibold py-2">No hay hallazgos documentales en los datos disponibles. Revisa la vigencia y evidencia de cada documento; esto no confirma que todo esté en regla.</p>
                 )
               ) : (
                 phase2Findings.map((f, idx) => (
@@ -487,7 +487,7 @@ export default function DiagnosisResultsView({
                     <span className="text-xs text-rose-400 font-semibold">⚠️ Error al cargar los hallazgos de la fase 3.</span>
                   </div>
                 ) : (
-                  <p className="text-xs text-emerald-450 font-semibold py-2">🟢 Fase Completada: Sin brechas operativas o de TI identificadas.</p>
+                  <p className="text-xs text-emerald-450 font-semibold py-2">No hay hallazgos de fase 3 en la información disponible. Verifica que el diagnóstico tenga cobertura suficiente; esto no confirma ausencia de brechas.</p>
                 )
               ) : (
                 phase3Findings.map((f, idx) => (

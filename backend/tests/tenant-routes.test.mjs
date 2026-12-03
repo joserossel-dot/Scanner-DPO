@@ -105,7 +105,7 @@ test('saving a new discovery process promotes it to an editable persisted record
   const source = await readFile(new URL('../../frontend/src/pages/dashboard/components/BusinessDiscoveryQuestionnaire.tsx', import.meta.url), 'utf8');
   assert.match(source, /sessions\/\$\{started\.id\}/);
   assert.match(source, /setProcesses\(Array\.isArray\(activeSession\.processes\)/);
-  assert.match(source, /if \(!isEditing\) setSelected\(current => current && current\.code === selected\.code \? \{ \.\.\.current, id: saved\.id \} : current\)/);
+  assert.match(source, /if \(!isEditing\) setSelected\(\(current(?::\s*any)?\) => current && current\.code === selected\.code \? \{ \.\.\.current, id: saved\.id \} : current\)/);
 });
 
 test('RoPA writes the expanded data-flow fields within the active organization', async () => {

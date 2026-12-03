@@ -209,7 +209,7 @@ export function Dashboard({ token, user, onLogout, initialTab }: DashboardProps)
   const [activeDomain, setActiveDomain] = useState<string>('');
   
   // Actions states
-  const [scanUrl, setScanUrl] = useState('localhost:3000/mock-site/index.html');
+  const [scanUrl, setScanUrl] = useState('');
   const [isScanning, setIsScanning] = useState(false);
   const [configRepresentative, setConfigRepresentative] = useState('');
   const [configEmail, setConfigEmail] = useState('');
@@ -409,7 +409,7 @@ export function Dashboard({ token, user, onLogout, initialTab }: DashboardProps)
       if (res.ok) {
         const data = await res.json();
         setLatestScan(data);
-        showToast(`Escaneo finalizado con éxito. Score de privacidad: ${data.score}%`, 'success');
+        showToast(`Escaneo técnico finalizado. Indicador registrado: ${data.score}% (no es una medición de cumplimiento).`, 'success');
         
         // Refresh diagnosis stats
         setIsFetchingDiagnosis(true);
@@ -659,18 +659,23 @@ export function Dashboard({ token, user, onLogout, initialTab }: DashboardProps)
 
   const handleScan = async (e: FormEvent) => {
     e.preventDefault();
+    const targetUrl = scanUrl.trim();
+    if (!targetUrl) {
+      showToast('Ingresa el dominio de tu empresa o uno cuyo análisis tengas autorizado.', 'warning');
+      return;
+    }
     setIsScanning(true);
     showToast('Iniciando escaneo de cookies, formularios y políticas...', 'info');
     try {
       const res = await authFetch(`${API_BASE}/api/scan`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: scanUrl })
+        body: JSON.stringify({ url: targetUrl })
       });
       if (res.ok) {
         const data = await res.json();
         setLatestScan(data);
-        showToast(`Escaneo finalizado con éxito. Score de cumplimiento: ${data.score}%`, 'success');
+        showToast(`Escaneo técnico finalizado. Indicador registrado: ${data.score}% (no es una medición de cumplimiento).`, 'success');
         handleFetchDiagnosis();
       } else {
         const error = await res.json().catch(() => null);
@@ -1013,26 +1018,28 @@ ESTADO: BORRADOR SUJETO A REVISIÓN PROFESIONAL Y APROBACIÓN DE LAS PARTES.`;
       <div>
         <header className="page-header">
           <h1 className="page-title">🔍 Escáner & Auditoría de Privacidad</h1>
-          <p className="page-subtitle">Rastreo automatizado del dominio para cookies no consentidas, formularios sin opt-in y vulnerabilidades técnicas de red.</p>
+          <p className="page-subtitle">Revisión automatizada de páginas públicas para observar cookies, formularios y otros elementos incluidos en el alcance del escáner. No es una auditoría legal integral.</p>
         </header>
 
         <div className="dashboard-grid">
           {/* Section A: Live Web Crawler */}
           <div className="card col-12">
             <h3 style={{ margin: '0 0 10px 0', fontSize: '16px', fontWeight: 600, color: 'var(--color-primary)' }}>1. Crawler Auditor de Sitio Web</h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}>Simula un rastreo recursivo del HTML sobre enlaces locales (Límite seguro: 15 páginas).</p>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px' }}>Revisa hasta 15 páginas públicas del sitio. Analiza solo dominios de tu empresa o sitios cuyo análisis tengas autorizado.</p>
             
             <form onSubmit={handleScan} style={{ marginBottom: '15px' }}>
               <div className="scan-input-group">
                 <input 
                   type="text" 
                   className="input-text" 
+                  aria-label="URL del sitio de tu empresa o cuyo análisis tienes autorizado"
+                  required
                   value={scanUrl} 
                   onChange={e => setScanUrl(e.target.value)} 
-                  placeholder="ej. misitio.cl o localhost:3000/mock-site/index.html"
+                  placeholder="https://tu-dominio.cl"
                   disabled={isScanning}
                 />
-                <button type="submit" className="btn-scan" disabled={isScanning}>
+                <button type="submit" className="btn-scan" disabled={isScanning || !scanUrl.trim()}>
                   {isScanning ? (
                     <>
                       <RefreshCw className="loader" size={16} />
@@ -1046,6 +1053,9 @@ ESTADO: BORRADOR SUJETO A REVISIÓN PROFESIONAL Y APROBACIÓN DE LAS PARTES.`;
                   )}
                 </button>
               </div>
+              <p style={{ fontSize: '11px', color: 'var(--text-secondary)', margin: '8px 0 0 0' }}>
+                Por seguridad no se pueden analizar direcciones locales o redes privadas. Si solo quieres conocer el producto, revisa el expediente de demostración sin escanear sitios ajenos.
+              </p>
             </form>
             
             {latestScan && (
@@ -2221,10 +2231,12 @@ ESTADO: BORRADOR SUJETO A REVISIÓN PROFESIONAL Y APROBACIÓN DE LAS PARTES.`;
             activeTab={activeTab} 
             diagnosisData={diagnosisData} 
             draftsCount={diagnosisData?.draftRopaCount || 0} 
+            hasWebScan={Boolean(latestScan)}
+            hasConfirmedRopa={ropaList.some((record: any) => record.status === 'confirmed' || !record.status)}
           />
         </div>
         {activeTab === 'scanner' && renderScanner()}
-        {activeTab === 'service' && <ServiceWorkspaceView />}
+        {activeTab === 'service' && <ServiceWorkspaceView onNavigate={tab => setActiveTab(tab as DashboardTab)} />}
         {activeTab === 'diagnosis' && renderDiagnosis()}
         {activeTab === 'remediation' && renderRemediation()}
         {activeTab === 'dpo' && <DpoSuiteView token={token} />}

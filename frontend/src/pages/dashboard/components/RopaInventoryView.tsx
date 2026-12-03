@@ -466,7 +466,7 @@ export default function RopaInventoryView({ token, onRopaUpdated }: RopaInventor
             <div>
               <h4 className="text-sm font-bold text-white">No se han registrado procesos</h4>
               <p className="text-xs text-slate-450 mt-1 leading-relaxed">
-                Mapee las actividades de tratamiento de su empresa (RoPA) para cumplir formalmente con las obligaciones de inventariado ante fiscalizaciones del regulador.
+                Registre las actividades de tratamiento de su empresa (RoPA) y valide cada antecedente con su responsable. El inventario ayuda a organizar evidencia, pero no determina por sí solo el cumplimiento.
               </p>
             </div>
             <button
@@ -691,7 +691,7 @@ export default function RopaInventoryView({ token, onRopaUpdated }: RopaInventor
                 <h3 className="font-extrabold text-sm text-white uppercase tracking-wide">
                   {editingRecord ? 'Confirmar Actividad de Tratamiento' : 'Mapear Actividad de Tratamiento (RoPA)'}
                 </h3>
-                <p className="text-[10px] text-slate-400 mt-0.5">Registre los fines y el sustento de licitud de la recolección.</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Empieza por los campos con *; los detalles complementarios son opcionales y puedes añadirlos más adelante.</p>
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)}
@@ -801,40 +801,46 @@ export default function RopaInventoryView({ token, onRopaUpdated }: RopaInventor
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="text-xs font-semibold text-slate-300">Justificación de la base de licitud
-                  <textarea value={legalBasisRationale} onChange={e => setLegalBasisRationale(e.target.value)} rows={2} placeholder="Hecho, contrato o norma que sustenta la selección; pendiente de revisión profesional" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
-                </label>
-                <label className="text-xs font-semibold text-slate-300">Fundamento del plazo de conservación
-                  <textarea value={retentionLegalBasis} onChange={e => setRetentionLegalBasis(e.target.value)} rows={2} placeholder="Obligación, necesidad operativa o criterio documentado" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
-                </label>
-              </div>
+              <details className="rounded-lg border border-slate-800 bg-slate-950/30 p-3">
+                <summary className="cursor-pointer text-xs font-bold text-indigo-300">Detalles complementarios (opcionales)</summary>
+                <p className="mt-2 text-[10px] text-slate-500">Puedes completarlos ahora o después de validar el proceso con su responsable. No son necesarios para comenzar el borrador.</p>
+                <div className="mt-3 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label className="text-xs font-semibold text-slate-300">Justificación de la base de licitud
+                      <textarea value={legalBasisRationale} onChange={e => setLegalBasisRationale(e.target.value)} rows={2} placeholder="Hecho, contrato o norma que sustenta la selección; pendiente de revisión profesional" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
+                    </label>
+                    <label className="text-xs font-semibold text-slate-300">Fundamento del plazo de conservación
+                      <textarea value={retentionLegalBasis} onChange={e => setRetentionLegalBasis(e.target.value)} rows={2} placeholder="Obligación, necesidad operativa o criterio documentado" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
+                    </label>
+                  </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="text-xs font-semibold text-slate-300">Sistemas o bases
-                  <input value={systems} onChange={e => setSystems(e.target.value)} placeholder="CRM, ERP, planilla de remuneraciones" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
-                </label>
-                <label className="text-xs font-semibold text-slate-300">Origen de los datos
-                  <input value={dataSources} onChange={e => setDataSources(e.target.value)} placeholder="Titular, formulario web, empleador" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
-                </label>
-                <label className="text-xs font-semibold text-slate-300">Categorías de titulares
-                  <input value={dataSubjects} onChange={e => setDataSubjects(e.target.value)} placeholder="Clientes, trabajadores, postulantes" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
-                </label>
-                <label className="text-xs font-semibold text-slate-300">Destinatarios o proveedores
-                  <input value={recipients} onChange={e => setRecipients(e.target.value)} placeholder="Contabilidad, proveedor de nube" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
-                </label>
-              </div>
-              <label className="text-xs font-semibold text-slate-300 block">Método de eliminación o anonimización
-                <input value={deletionMethod} onChange={e => setDeletionMethod(e.target.value)} placeholder="Borrado seguro, anonimización o devolución" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="text-xs font-semibold text-slate-300">Medidas de seguridad
-                  <input value={securityMeasures} onChange={e => setSecurityMeasures(e.target.value)} placeholder="Control de acceso, respaldo, cifrado" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
-                </label>
-                <label className="text-xs font-semibold text-slate-300">Próxima revisión
-                  <input type="date" value={reviewDueAt} onChange={e => setReviewDueAt(e.target.value)} className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
-                </label>
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label className="text-xs font-semibold text-slate-300">Sistemas o bases
+                      <input value={systems} onChange={e => setSystems(e.target.value)} placeholder="CRM, ERP, planilla de remuneraciones" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
+                    </label>
+                    <label className="text-xs font-semibold text-slate-300">Origen de los datos
+                      <input value={dataSources} onChange={e => setDataSources(e.target.value)} placeholder="Titular, formulario web, empleador" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
+                    </label>
+                    <label className="text-xs font-semibold text-slate-300">Categorías de titulares
+                      <input value={dataSubjects} onChange={e => setDataSubjects(e.target.value)} placeholder="Clientes, trabajadores, postulantes" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
+                    </label>
+                    <label className="text-xs font-semibold text-slate-300">Destinatarios o proveedores
+                      <input value={recipients} onChange={e => setRecipients(e.target.value)} placeholder="Contabilidad, proveedor de nube" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
+                    </label>
+                  </div>
+                  <label className="text-xs font-semibold text-slate-300 block">Método de eliminación o anonimización
+                    <input value={deletionMethod} onChange={e => setDeletionMethod(e.target.value)} placeholder="Borrado seguro, anonimización o devolución" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label className="text-xs font-semibold text-slate-300">Medidas de seguridad
+                      <input value={securityMeasures} onChange={e => setSecurityMeasures(e.target.value)} placeholder="Control de acceso, respaldo, cifrado" className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
+                    </label>
+                    <label className="text-xs font-semibold text-slate-300">Próxima revisión
+                      <input type="date" value={reviewDueAt} onChange={e => setReviewDueAt(e.target.value)} className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs" />
+                    </label>
+                  </div>
+                </div>
+              </details>
 
               <div>
                 <label className="text-xs font-semibold text-slate-300 block mb-2">Categorías de Datos Personales Tratados *</label>

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CalendarDays, CheckCircle, ClipboardList, Download, FileText, RefreshCw, ShieldCheck, UserCheck } from 'lucide-react';
 import { API_BASE, getApiError } from '../../../lib/api';
 import { authFetch } from '../../../lib/authFetch';
-import { complianceTrafficLight } from '../../../lib/complianceTrafficLight';
 
 interface Workspace {
   permissions: string[];
@@ -16,6 +15,17 @@ interface Workspace {
   periodicReviews: any[];
   contacts: any[];
   readiness: any;
+}
+
+type WorkspaceTargetTab = 'service' | 'scanner' | 'diagnosis' | 'ropa' | 'dpo';
+
+interface ReadinessCheck {
+  label: string;
+  complete: boolean;
+  targetTab: WorkspaceTargetTab;
+  anchor?: string;
+  action: string;
+  guidance: string;
 }
 
 const riskOptions = [
@@ -32,7 +42,7 @@ const riskOptions = [
 
 const emptyRiskFactors = () => Object.fromEntries(riskOptions.map(([key]) => [key, false])) as Record<string, boolean>;
 
-export default function ServiceWorkspaceView() {
+export default function ServiceWorkspaceView({ onNavigate }: { onNavigate: (tab: WorkspaceTargetTab) => void }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -290,19 +300,26 @@ export default function ServiceWorkspaceView() {
   const canReview = workspace?.permissions?.includes('service.review') === true;
   const canReviewEligibility = canReview && hasCurrentEligibilityRules;
   const active = engagement && !['ELIGIBILITY_REVIEW', 'ACCEPTED', 'SPECIAL_ASSESSMENT', 'REJECTED', 'CLOSED'].includes(engagement.status);
-  const readinessChecks = [
-    ['Identidad legal confirmada', Boolean(workspace?.organization?.legal_name && workspace?.organization?.tax_identifier)],
-    ['Responsable principal designado', (workspace?.contacts?.length || 0) > 0],
-    ['Admisibilidad evaluada', Boolean(workspace?.eligibility)],
-    ['Sitio web escaneado', workspace?.readiness?.has_web_scan === true],
-    ['Cuestionario interno guardado', workspace?.readiness?.has_questionnaire === true],
-    ['Inventario RoPA confirmado', workspace?.readiness?.has_confirmed_ropa === true],
-    ['Matriz de riesgos iniciada', workspace?.readiness?.has_risk_assessment === true],
-    ['Controles evaluados', workspace?.readiness?.has_control_assessment === true],
-    ['Paquete documental aprobado', Number(workspace?.readiness?.approved_documents || 0) >= 4]
-  ] as Array<[string, boolean]>;
-  const readinessScore = Math.round((readinessChecks.filter(([, complete]) => complete).length / readinessChecks.length) * 100);
-  const readinessLight = complianceTrafficLight(readinessScore);
+  const readinessChecks: ReadinessCheck[] = [
+    { label: 'Identidad legal confirmada', complete: Boolean(workspace?.organization?.legal_name && workspace?.organization?.tax_identifier), targetTab: 'service', anchor: 'company-profile', action: 'Completar ficha empresarial', guidance: 'Confirma la razón social y el identificador para reutilizarlos en el expediente.' },
+    { label: 'Responsable principal designado', complete: (workspace?.contacts?.length || 0) > 0, targetTab: 'service', anchor: 'company-profile', action: 'Designar responsable', guidance: 'Registra a la persona de contacto que coordinará el proceso.' },
+    { label: 'Admisibilidad evaluada', complete: Boolean(workspace?.eligibility), targetTab: 'service', anchor: 'eligibility', action: 'Revisar alcance', guidance: 'Responde los factores de alcance. Si algo no está claro, puedes pedir revisión profesional.' },
+    { label: 'Sitio web escaneado', complete: workspace?.readiness?.has_web_scan === true, targetTab: 'scanner', action: 'Analizar sitio autorizado', guidance: 'Usa el dominio propio de la empresa o uno cuyo análisis tengas autorizado.' },
+    { label: 'Cuestionario interno guardado', complete: workspace?.readiness?.has_questionnaire === true, targetTab: 'diagnosis', action: 'Completar cuestionario', guidance: 'Responde con apoyo de las áreas que conocen los procesos de la empresa.' },
+    { label: 'Inventario RoPA confirmado', complete: workspace?.readiness?.has_confirmed_ropa === true, targetTab: 'ropa', action: 'Mapear tratamientos', guidance: 'Registra las actividades de tratamiento y confirma la información con sus responsables.' },
+    { label: 'Matriz de riesgos iniciada', complete: workspace?.readiness?.has_risk_assessment === true, targetTab: 'dpo', action: 'Revisar matriz de riesgos', guidance: 'Vincula los riesgos a procesos y registra revisión y evidencia.' },
+    { label: 'Controles evaluados', complete: workspace?.readiness?.has_control_assessment === true, targetTab: 'dpo', action: 'Revisar controles', guidance: 'Evalúa los controles aplicables y documenta su estado.' },
+    { label: 'Paquete documental aprobado', complete: Number(workspace?.readiness?.approved_documents || 0) >= 4, targetTab: 'service', anchor: 'service-documents', action: 'Revisar documentos', guidance: 'Genera los documentos requeridos y envíalos a revisión antes de aprobarlos.' }
+  ];
+  const readinessCount = readinessChecks.filter(check => check.complete).length;
+  const nextReadinessStep = readinessChecks.find(check => !check.complete);
+  const goToReadinessStep = (step: ReadinessCheck) => {
+    if (step.targetTab !== 'service') {
+      onNavigate(step.targetTab);
+      return;
+    }
+    document.getElementById(step.anchor || '')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <div className="text-left">
@@ -316,15 +333,26 @@ export default function ServiceWorkspaceView() {
       <div className="dashboard-grid">
         {!personalizedConsulting && <section className="card col-12">
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div><h3 style={{ margin: 0 }}>Cobertura verificable del expediente</h3><p style={{ color: 'var(--text-secondary)', marginBottom: 0 }}>Mide antecedentes y evidencias disponibles. No equivale por sí solo a una conclusión jurídica de cumplimiento.</p></div>
-            <div style={{ fontSize: 30, fontWeight: 900, color: readinessLight === 'green' ? 'var(--color-success)' : readinessLight === 'red' ? 'var(--color-danger)' : 'var(--color-warning)' }}>{readinessScore}%</div>
+            <div><h3 style={{ margin: 0 }}>Antecedentes registrados</h3><p style={{ color: 'var(--text-secondary)', marginBottom: 0 }}>Conteo de pasos con registro en esta guía; no mide cumplimiento legal ni la calidad o vigencia de la evidencia.</p></div>
+            <div style={{ fontSize: 30, fontWeight: 900, color: '#a5b4fc', whiteSpace: 'nowrap' }}>{readinessCount}/{readinessChecks.length}</div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 8, marginTop: 16 }}>
-            {readinessChecks.map(([label, complete]) => <div key={label} style={{ padding: 10, borderRadius: 8, border: `1px solid ${complete ? 'rgba(16,185,129,.35)' : 'rgba(245,158,11,.35)'}`, color: complete ? '#6ee7b7' : '#fcd34d' }}>{complete ? 'Completo' : 'Pendiente'}: {label}</div>)}
+            {readinessChecks.map(({ label, complete }) => <div key={label} style={{ padding: 10, borderRadius: 8, border: `1px solid ${complete ? 'rgba(16,185,129,.35)' : 'rgba(245,158,11,.35)'}`, color: complete ? '#6ee7b7' : '#fcd34d' }}>{complete ? 'Con evidencia' : 'Pendiente'}: {label}</div>)}
+          </div>
+          <div style={{ marginTop: 16, padding: 16, borderRadius: 10, border: '1px solid rgba(99,102,241,.35)', background: 'rgba(79,70,229,.08)' }}>
+            {nextReadinessStep ? <>
+              <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', color: '#a5b4fc', letterSpacing: '.06em' }}>Siguiente paso recomendado</div>
+              <strong style={{ display: 'block', marginTop: 6 }}>{nextReadinessStep.label}</strong>
+              <p style={{ color: 'var(--text-secondary)', margin: '6px 0 12px' }}>{nextReadinessStep.guidance} Completarlo agrega antecedentes al expediente; no determina por sí solo el cumplimiento legal.</p>
+              <button className="btn-action" onClick={() => goToReadinessStep(nextReadinessStep)}>{nextReadinessStep.action}</button>
+            </> : <>
+              <strong>Los antecedentes principales tienen registro.</strong>
+              <p style={{ color: 'var(--text-secondary)', margin: '6px 0 0' }}>Revisa vigencia, responsables y evidencia. Tener registros en todos los pasos no es una certificación de cumplimiento.</p>
+            </>}
           </div>
         </section>}
         <section className="card col-12">
-          <h3>0. Ficha empresarial reutilizable</h3>
+          <h3 id="company-profile">0. Ficha empresarial reutilizable</h3>
           <p style={{ color: 'var(--text-secondary)' }}>Estos datos alimentan el expediente, responsables y documentos generados. Use información confirmada antes de aprobar entregables.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
             <label>Razón social<input className="form-input" value={legalName} onChange={event => setLegalName(event.target.value)} /></label>
@@ -347,7 +375,7 @@ export default function ServiceWorkspaceView() {
 
         {!active && (
           <section className="card col-12">
-            <h3>1. Evaluación de alcance</h3>
+            <h3 id="eligibility">1. Evaluación de alcance</h3>
             <p style={{ color: 'var(--text-secondary)' }}>El resultado es un triage preliminar de alcance, no confirma cumplimiento ni pertenencia al segmento inicial, y requiere revisión profesional antes de activar el servicio. Ninguna respuesta excluye automáticamente a la empresa: un volumen elevado de datos, datos sensibles o muchos trabajadores podrían requerir asesoría adicional.</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
               <label>Número de trabajadores
@@ -428,7 +456,7 @@ export default function ServiceWorkspaceView() {
           </section>}
           {!personalizedConsulting && <section className="card col-12">
             <h3><FileText size={17} /> Paquete documental</h3>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+            <div id="service-documents" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
               {[
                 ['PRIVACY_NOTICE', 'Política y aviso de privacidad'], ['DATA_PROTECTION_POLICY', 'Política interna'],
                 ['EMPLOYEE_ANNEX', 'Anexo laboral'], ['PROCESSOR_ANNEX', 'Anexo de proveedores'], ['RETENTION_POLICY', 'Política de retención'],
