@@ -28,6 +28,7 @@ import AdminDashboardView from './pages/admin/AdminDashboardView';
 import { authFetch } from './lib/authFetch';
 import { API_BASE, getApiError } from './lib/api';
 import { complianceTrafficLight } from './lib/complianceTrafficLight';
+import { summarizeSecurityScanResult } from './lib/securityScanPresentation.js';
 import { 
   Shield, 
   Activity, 
@@ -936,7 +937,8 @@ ESTADO: BORRADOR SUJETO A REVISIÓN PROFESIONAL Y APROBACIÓN DE LAS PARTES.`;
       if (res.ok) {
         const data = await res.json();
         setScanVulnerabilitiesResult(data.scanResult);
-        showToast(`Escaneo de vulnerabilidades finalizado. Score: ${data.scanResult.score}%`, 'success');
+        const summary = summarizeSecurityScanResult(data.scanResult);
+        showToast(summary.headline, summary.tone === 'alert' ? 'warning' : summary.tone === 'unknown' ? 'info' : 'success');
         fetchIncidents();
         handleFetchDiagnosis();
       } else {
@@ -1014,6 +1016,9 @@ ESTADO: BORRADOR SUJETO A REVISIÓN PROFESIONAL Y APROBACIÓN DE LAS PARTES.`;
 
   // Render Sub-Views (Capa 1)
   const renderScanner = () => {
+    const networkAuditPresentation = scanVulnerabilitiesResult
+      ? summarizeSecurityScanResult(scanVulnerabilitiesResult)
+      : null;
     return (
       <div>
         <header className="page-header">
@@ -1139,8 +1144,8 @@ ESTADO: BORRADOR SUJETO A REVISIÓN PROFESIONAL Y APROBACIÓN DE LAS PARTES.`;
           <div className="card col-12">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', flexWrap: 'wrap', gap: '10px' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'var(--color-primary)' }}>2. Auditoría Técnica de Red y Certificados SSL</h3>
-                <p style={{ margin: '2px 0 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>Escaneo preventivo del puerto 443, cabeceras HTTP de protección y fugas de credenciales.</p>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'var(--color-primary)' }}>2. Comprobaciones TLS y Cabeceras HTTP</h3>
+                <p style={{ margin: '2px 0 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>Comprueba el certificado TLS y las cabeceras HSTS, CSP y X-Frame-Options. No revisa archivos expuestos ni sustituye un pentest.</p>
               </div>
               <button 
                 className="btn-action" 
@@ -1149,7 +1154,7 @@ ESTADO: BORRADOR SUJETO A REVISIÓN PROFESIONAL Y APROBACIÓN DE LAS PARTES.`;
                 disabled={isScanningVulnerabilities}
               >
                 {isScanningVulnerabilities ? <RefreshCw className="loader" size={14} /> : <Shield size={14} />}
-                <span style={{ marginLeft: '6px' }}>{isScanningVulnerabilities ? 'Analizando Puertos...' : 'Auditar Puertos & SSL'}</span>
+                <span style={{ marginLeft: '6px' }}>{isScanningVulnerabilities ? 'Comprobando...' : 'Comprobar TLS y cabeceras'}</span>
               </button>
             </div>
 
@@ -1175,11 +1180,18 @@ ESTADO: BORRADOR SUJETO A REVISIÓN PROFESIONAL Y APROBACIÓN DE LAS PARTES.`;
               </label>
             </div>
 
-            {scanVulnerabilitiesResult && (
-              <div style={{ background: 'rgba(239, 68, 68, 0.02)', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '16px', borderRadius: '8px' }}>
-                <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: 'var(--color-danger)' }}>🚨 Amenazas y Fallos Detectados Proactivamente (Score: {scanVulnerabilitiesResult.score}%)</h4>
+            {scanVulnerabilitiesResult && networkAuditPresentation && (
+              <div style={{
+                background: networkAuditPresentation.tone === 'alert' ? 'rgba(239, 68, 68, 0.02)' : networkAuditPresentation.tone === 'success' ? 'rgba(16, 185, 129, 0.04)' : 'rgba(245, 158, 11, 0.04)',
+                border: `1px solid ${networkAuditPresentation.tone === 'alert' ? 'rgba(239, 68, 68, 0.2)' : networkAuditPresentation.tone === 'success' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(245, 158, 11, 0.2)'}`,
+                padding: '16px', borderRadius: '8px'
+              }}>
+                <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', color: networkAuditPresentation.tone === 'alert' ? 'var(--color-danger)' : networkAuditPresentation.tone === 'success' ? 'var(--color-success)' : 'var(--color-warning)' }}>
+                  {networkAuditPresentation.headline}
+                </h4>
+                <p style={{ margin: '0 0 12px 0', fontSize: '11px', color: 'var(--text-secondary)' }}>{networkAuditPresentation.limitation}</p>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '15px' }}>
-                  {scanVulnerabilitiesResult.vulnerabilities.map((v: any) => (
+                  {Array.isArray(scanVulnerabilitiesResult.vulnerabilities) && scanVulnerabilitiesResult.vulnerabilities.map((v: any) => (
                     <div key={v.id} style={{ border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px', background: 'black', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '10px' }}>
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
