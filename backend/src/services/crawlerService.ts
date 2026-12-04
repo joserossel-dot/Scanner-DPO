@@ -41,6 +41,17 @@ export interface AuditResult {
   methodology?: { mode: 'static_html'; executesJavaScript: false; limitations: string[] };
 }
 
+export function getScanDnsErrorMessage(error: unknown): string {
+  const code = (error as { code?: string } | null)?.code;
+  if (code === 'ENOTFOUND' || code === 'ENODATA') {
+    return 'No encontramos el dominio en DNS. Verifica que esté escrito correctamente y que el sitio esté publicado.';
+  }
+  if (code === 'EAI_AGAIN') {
+    return 'No fue posible resolver el dominio temporalmente. Inténtalo de nuevo en unos minutos.';
+  }
+  return 'No pudimos analizar tu sitio automáticamente. Verifica si requiere JavaScript o bloquea bots, y utiliza el cuestionario manual.';
+}
+
 export async function runAudit(url: string): Promise<AuditResult> {
   let fetchedUrl = url;
 
@@ -63,7 +74,7 @@ export async function runAudit(url: string): Promise<AuditResult> {
     if (dnsErr.message.includes("SSRF")) {
       throw dnsErr;
     }
-    throw new Error("No pudimos analizar tu sitio automáticamente. Verifica si requiere JavaScript o bloquea bots, y utiliza el cuestionario manual.");
+    throw new Error(getScanDnsErrorMessage(dnsErr));
   }
 
   const queue: string[] = [fetchedUrl];

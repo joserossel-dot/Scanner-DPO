@@ -31,7 +31,16 @@ export function evaluateDiagnosisCoverage(input: DiagnosisCoverageInput) {
     { id: 'FIND_RESPONSIBLE_PENDING', met: input.hasResponsibleContact, category: 'Gobernanza', severity: 'Grave', description: 'Responsable principal de privacidad pendiente.', recommendation: 'Designar y registrar al responsable principal del proceso de cumplimiento.', phase: 3 },
     { id: 'FIND_WEB_SCAN_PENDING', met: input.hasWebScan, category: 'Web', severity: 'Grave', description: 'Escaneo web pendiente o sin evidencia disponible.', recommendation: 'Ejecutar el escáner sobre el sitio operativo y revisar sus hallazgos.', phase: 1 },
     { id: 'FIND_QUESTIONNAIRE_PENDING', met: input.hasQuestionnaire, category: 'Gobernanza', severity: 'Grave', description: 'Cuestionario interno de descubrimiento pendiente.', recommendation: 'Completar el cuestionario con las áreas que conocen los procesos de la empresa.', phase: 3 },
-    { id: input.hasPendingRopaDrafts ? 'FIND_ROPA_DRAFTS_PENDING' : 'FIND_ROPA_MISSING', met: input.hasConfirmedRopa && !input.hasPendingRopaDrafts, category: 'Gobernanza', severity: 'Gravísima', description: input.hasPendingRopaDrafts ? 'Existen borradores RoPA pendientes de revisión.' : 'Inventario RoPA confirmado no disponible.', recommendation: 'Revisar y confirmar las actividades de tratamiento en el inventario RoPA.', phase: 3 },
+    {
+      id: input.hasPendingRopaDrafts ? 'FIND_ROPA_DRAFTS_PENDING' : 'FIND_ROPA_MISSING',
+      met: input.hasConfirmedRopa && !input.hasPendingRopaDrafts,
+      category: 'Gobernanza', severity: 'Gravísima',
+      description: input.hasPendingRopaDrafts ? 'Hay actividades RoPA en borrador pendientes de revisión.' : 'No hay actividades RoPA confirmadas en el expediente.',
+      recommendation: input.hasPendingRopaDrafts
+        ? 'Revise y confirme o descarte los borradores pendientes en el inventario RoPA antes de generar el plan de acción.'
+        : 'Registre y confirme al menos una actividad de tratamiento en el inventario RoPA para generar el plan de acción.',
+      phase: 3
+    },
     { id: 'FIND_DATA_FLOWS_EVIDENCE_PENDING', met: input.hasVerifiedFlows, category: 'Gobernanza', severity: 'Grave', description: 'Flujos de datos sin confirmación y evidencia suficiente.', recommendation: 'Confirmar origen, destino, responsables, retención, eliminación, controles y evidencia de cada flujo.', phase: 3 },
     { id: 'FIND_PROCESSORS_REVIEW_PENDING', met: input.processorsReviewed, category: 'Contratos', severity: 'Grave', description: 'Proveedores o encargados pendientes de revisión contractual.', recommendation: 'Confirmar el inventario de terceros y el estado de sus condiciones de tratamiento de datos.', phase: 2 },
     { id: 'FIND_TRANSFER_REVIEW_PENDING', met: input.transfersProtected, category: 'international_transfers', severity: 'Grave', description: 'Transferencias internacionales pendientes de mecanismo y salvaguardas verificadas.', recommendation: 'Revisar países de destino, mecanismo aplicable, DPA/SCC y evidencia de implementación.', phase: 2 },

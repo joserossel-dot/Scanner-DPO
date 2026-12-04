@@ -131,7 +131,9 @@ export default function DiagnosisResultsView({
       ? results.riesgoUTM
       : findings.reduce((max, finding) => Math.max(max, Number(finding.riskUtm) || 0), 0);
 
-    const isRopaMissing = findings?.some(f => f?.id === 'FIND_ROPA_MISSING' || f?.id === 'FIND_ROPA_DRAFTS_PENDING') || false;
+    const ropaInventoryFinding = findings.find(f => f?.id === 'FIND_ROPA_MISSING' || f?.id === 'FIND_ROPA_DRAFTS_PENDING');
+    const isRopaMissing = Boolean(ropaInventoryFinding);
+    const hasPendingRopaDrafts = ropaInventoryFinding?.id === 'FIND_ROPA_DRAFTS_PENDING';
     const displayScore = scoreTotal;
 
     // Determine severity border and text color for the score
@@ -239,9 +241,11 @@ export default function DiagnosisResultsView({
                 <AlertTriangle size={18} />
               </div>
               <div className="space-y-2">
-                <span className="text-[10px] font-black text-amber-500 uppercase tracking-wider block">Inventario Incompleto</span>
+                <span className="text-[10px] font-black text-amber-500 uppercase tracking-wider block">
+                  {hasPendingRopaDrafts ? 'Borradores RoPA pendientes de revisión' : 'Inventario RoPA no confirmado'}
+                </span>
                 <span className="text-xs font-bold text-slate-200 block leading-relaxed">
-                  Plan de Acción Bloqueado. Debe confirmar su Inventario de Datos (RoPA) en el paso anterior para generar sus acciones correctivas.
+                  {ropaInventoryFinding?.description} {ropaInventoryFinding?.recommendation}
                 </span>
                 <button 
                   onClick={onReset}
